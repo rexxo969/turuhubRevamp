@@ -1,5 +1,5 @@
--- Lua | macos_ui_test.lua | Delta Executor
--- Single-window macOS-style UI, liquid glass, logo in section header, minimize fixed.
+-- Lua | auroralys_ui_test.lua | Delta Executor
+-- Single-window macOS-style UI, liquid glass, logo in Demo 1 section body, named Auroralys.
 
 repeat wait() until game:IsLoaded()
 
@@ -20,10 +20,11 @@ local GREEN      = Color3.fromHex("#27c93f")
 local W, H = 460, 340
 local MAX_W, MAX_H = 580, 400
 local LOGO_IMAGE_ID = "rbxassetid://94621572123989"
+local APP_NAME      = "Auroralys"
 
 -- ===================== SCREEN GUI =====================
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "MacUITest"
+screenGui.Name = "AuroralysUI"
 screenGui.ResetOnSpawn = false
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
@@ -33,8 +34,8 @@ if not screenGui.Parent then screenGui.Parent = LP:FindFirstChild("PlayerGui") e
 local blurEffect
 pcall(function()
     local cam = workspace.CurrentCamera
-    blurEffect = cam:FindFirstChild("MacTestBlur") or Instance.new("BlurEffect", cam)
-    blurEffect.Name = "MacTestBlur"
+    blurEffect = cam:FindFirstChild("AuroralysBlur") or Instance.new("BlurEffect", cam)
+    blurEffect.Name = "AuroralysBlur"
     blurEffect.Size = 16
 end)
 
@@ -324,7 +325,7 @@ local titleText = Instance.new("TextLabel")
 titleText.Size = UDim2.new(1, -110, 1, 0)
 titleText.Position = UDim2.fromOffset(82, 0)
 titleText.BackgroundTransparency = 1
-titleText.Text = "Tempest Hub"
+titleText.Text = APP_NAME
 titleText.TextColor3 = TEXT
 titleText.Font = Enum.Font.GothamBold
 titleText.TextSize = 12
@@ -452,7 +453,7 @@ local function addTab(name)
     return page
 end
 
--- ===================== SECTION WITH LOGO HEADER =====================
+-- ===================== SECTION (dengan slot logo opsional) =====================
 local function addSection(page, title, logoId)
     local sec = Instance.new("Frame")
     sec.Size = UDim2.new(1, 0, 0, 0)
@@ -473,7 +474,6 @@ local function addSection(page, title, logoId)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = sec
 
-    -- header row: logo + title
     if title then
         local header = Instance.new("Frame")
         header.Name = "SectionHeader"
@@ -815,6 +815,32 @@ local function addParagraph(sec, title, desc)
     }
 end
 
+-- ===================== LOGO WIDGET BESAR =====================
+-- Widget besar di dalam section — logo di tengah, tinggi ~100px
+local function addLogoWidget(sec, logoId, height)
+    height = height or 100
+    local w = Instance.new("Frame")
+    w.Name = "LogoWidget"
+    w.Size = UDim2.new(1, 0, 0, height)
+    w.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+    w.BackgroundTransparency = 0.55
+    w.BorderSizePixel = 0
+    w.ZIndex = 6
+    w.Parent = sec
+    glassify(w, 8, Color3.fromRGB(90, 90, 90), 0.55, 0.9)
+
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.fromOffset(height - 20, height - 20)
+    img.Position = UDim2.new(0.5, -(height - 20)/2, 0.5, -(height - 20)/2)
+    img.BackgroundTransparency = 1
+    img.Image = logoId
+    img.ScaleType = Enum.ScaleType.Fit
+    img.ZIndex = 8
+    img.Parent = w
+
+    return w, img
+end
+
 -- ===================== NOTIFY =====================
 local notifyCounter = 0
 local function notify(title, content, duration)
@@ -868,13 +894,14 @@ local Page1 = addTab("Demo 1")
 local Page2 = addTab("Demo 2")
 local Page3 = addTab("Demo 3")
 
--- Demo 1: section dengan logo di header
-local sec1 = addSection(Page1, "Basic Widgets", LOGO_IMAGE_ID)
+-- Demo 1: section + logo widget besar di dalamnya
+local sec1 = addSection(Page1, "Basic Widgets")
+addLogoWidget(sec1, LOGO_IMAGE_ID, 100)
 addToggle(sec1, "Toggle Example", "Click to flip", false, function(v)
     print("[Demo] Toggle:", v)
 end)
 addButton(sec1, "Button Example", function()
-    notify("Demo", "Button clicked!", 3)
+    notify("Auroralys", "Button clicked!", 3)
 end)
 addInput(sec1, "Input Example", "Type here...", "", function(v)
     print("[Demo] Input:", v)
@@ -883,7 +910,7 @@ end)
 local sec2 = addSection(Page2, "More Widgets")
 addDropdown(sec2, "Dropdown Example", {"Option A", "Option B", "Option C"}, function(v)
     print("[Demo] Dropdown:", v)
-    notify("Demo", "Selected: " .. v, 3)
+    notify("Auroralys", "Selected: " .. v, 3)
 end)
 local para = addParagraph(sec2, "Paragraph Example", "This is a description")
 task.delay(2, function()
@@ -901,4 +928,4 @@ end)
 
 -- ===================== START =====================
 setBlur(true)
-notify("Tempest Hub", "Liquid glass · red = logo · yellow = minimize", 5)
+notify(APP_NAME, "Liquid glass · red = logo · yellow = minimize", 5)

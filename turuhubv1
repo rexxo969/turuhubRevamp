@@ -1,813 +1,647 @@
+-- Lua | macos_ui_test.lua | Delta Executor
+-- Single-window macOS-style UI test — no features.
 
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Babyhamsta/RBLX_Scripts/main/Universal/BypassedDarkDexV3.lua", true))()
- 
 repeat wait() until game:IsLoaded()
-    local Camera = workspace.CurrentCamera
-    local Workspace = game:GetService("Workspace")
-    local ReplStorage = game:GetService("ReplicatedStorage")
-    local Players = game:GetService("Players")
-    local COREGUI = game:GetService("CoreGui")
-    local LP = game:GetService("Players").LocalPlayer
-    local HumanoidRootPart = LP.Character.HumanoidRootPart
-    local VirtualUser = game:GetService("VirtualUser")
-    local VIM = game:GetService("VirtualInputManager")
- 
-    --Service
-    local TweenService = game:GetService("TweenService")
-    local UIS = game:GetService("UserInputService")
-    local HttpService = game:GetService("HttpService")
-    local RunS = game:GetService("RunService")
-    local TPS = game:GetService("TeleportService")
-    local RunService = game:GetService("RunService")
-    local LocalPlayer = Players.LocalPlayer
-    local TeleportService = game:GetService("TeleportService")
 
-  local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/download/1.1.0/main.lua"))()
-    local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/SaveManager.lua"))()
-    local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"))()
- 
- 
- 
-    local Window = Fluent:CreateWindow({
-        Title = "Tempest Hub | made by hamzz",
-        SubTitle = " ",
-        TabWidth = 100,
-        Size = UDim2.fromOffset(450, 350),
-        Acrylic = false, 
-        Theme = "Light",
-        MinimizeKey = Enum.KeyCode.LeftControl 
-    })
+local Players = game:GetService("Players")
+local UIS     = game:GetService("UserInputService")
+local Tween   = game:GetService("TweenService")
+local LP      = Players.LocalPlayer
 
-    local miniGui = Instance.new("ScreenGui")
-    miniGui.Name = "TempestMiniButton"
-    miniGui.ResetOnSpawn = false
-    miniGui.Parent = COREGUI
+-- ===================== PALETTE =====================
+local ACCENT     = Color3.fromHex("#007aff")
+local BG         = Color3.fromHex("#1e1e1e")
+local SIDEBAR_BG = Color3.fromHex("#252525")
+local ELEMENT_BG = Color3.fromHex("#2d2d2d")
+local TEXT       = Color3.fromHex("#ffffff")
+local TEXT_SEC   = Color3.fromHex("#a0a0a0")
+local RED        = Color3.fromHex("#ff5f56")
+local YELLOW     = Color3.fromHex("#ffbd2e")
+local GREEN      = Color3.fromHex("#27c93f")
 
-    local openButton = Instance.new("ImageButton")
-    openButton.Name = "OpenFluentButton"
-    openButton.Size = UDim2.fromOffset(50, 50)
-    openButton.Position = UDim2.new(0, 10, 0, 10)
-    openButton.BackgroundTransparency = 1
-    openButton.BorderSizePixel = 0
-    openButton.Image = "rbxassetid://76885159855010"
-    openButton.ScaleType = Enum.ScaleType.Fit
-    openButton.Parent = miniGui
+-- ===================== SCREEN GUI =====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MacUITest"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
+if not screenGui.Parent then screenGui.Parent = LP:FindFirstChild("PlayerGui") end
 
-    openButton.Activated:Connect(function()
-        if type(Window.Toggle) == "function" then
-            Window:Toggle()
-        elseif Window.Frame then
-            Window.Frame.Visible = not Window.Frame.Visible
+-- blur di camera (Delta-safe)
+pcall(function()
+    local cam = workspace.CurrentCamera
+    local blur = cam:FindFirstChild("MacTestBlur") or Instance.new("BlurEffect", cam)
+    blur.Name = "MacTestBlur"
+    blur.Size = 12
+end)
+
+-- ===================== ROOT WINDOW =====================
+local root = Instance.new("Frame")
+root.Name = "Window"
+root.Size = UDim2.fromOffset(620, 480)
+root.Position = UDim2.new(0.5, -310, 0.5, -240)
+root.BackgroundColor3 = BG
+root.BorderSizePixel = 0
+root.Parent = screenGui
+
+local rootCorner = Instance.new("UICorner")
+rootCorner.CornerRadius = UDim.new(0, 12)
+rootCorner.Parent = root
+
+local rootStroke = Instance.new("UIStroke")
+rootStroke.Color = Color3.fromRGB(0, 0, 0)
+rootStroke.Transparency = 0.5
+rootStroke.Thickness = 1
+rootStroke.Parent = root
+
+-- ===================== TITLE BAR =====================
+local titleBar = Instance.new("Frame")
+titleBar.Name = "TitleBar"
+titleBar.Size = UDim2.new(1, 0, 0, 40)
+titleBar.BackgroundTransparency = 1
+titleBar.Parent = root
+
+local lightHolder = Instance.new("Frame")
+lightHolder.Size = UDim2.fromOffset(60, 14)
+lightHolder.Position = UDim2.fromOffset(14, 13)
+lightHolder.BackgroundTransparency = 1
+lightHolder.Parent = titleBar
+
+local function makeLight(x, color, onClick)
+    local c = Instance.new("TextButton")
+    c.Size = UDim2.fromOffset(12, 12)
+    c.Position = UDim2.fromOffset(x, 0)
+    c.BackgroundColor3 = color
+    c.BorderSizePixel = 0
+    c.Text = ""
+    c.AutoButtonColor = false
+    c.Parent = lightHolder
+
+    local cr = Instance.new("UICorner")
+    cr.CornerRadius = UDim.new(1, 0)
+    cr.Parent = c
+
+    local st = Instance.new("UIStroke")
+    st.Color = Color3.fromRGB(0, 0, 0)
+    st.Transparency = 0.5
+    st.Thickness = 1
+    st.Parent = c
+
+    c.MouseButton1Click:Connect(onClick)
+    return c
+end
+
+local function closeUI() screenGui:Destroy() end
+
+local function minimizeUI()
+    if root.Size.Y.Offset == 40 then
+        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(620, 480)}):Play()
+    else
+        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(620, 40)}):Play()
+    end
+end
+
+local function maximizeUI()
+    if root.Size.X.Offset == 620 then
+        Tween:Create(root, TweenInfo.new(0.2), {
+            Size = UDim2.fromOffset(900, 600),
+            Position = UDim2.new(0.5, -450, 0.5, -300),
+        }):Play()
+    else
+        Tween:Create(root, TweenInfo.new(0.2), {
+            Size = UDim2.fromOffset(620, 480),
+            Position = UDim2.new(0.5, -310, 0.5, -240),
+        }):Play()
+    end
+end
+
+makeLight(0,  RED,    closeUI)
+makeLight(20, YELLOW, minimizeUI)
+makeLight(40, GREEN,  maximizeUI)
+
+local titleText = Instance.new("TextLabel")
+titleText.Size = UDim2.new(1, -120, 1, 0)
+titleText.Position = UDim2.fromOffset(90, 0)
+titleText.BackgroundTransparency = 1
+titleText.Text = "Tempest Hub"
+titleText.TextColor3 = TEXT
+titleText.Font = Enum.Font.GothamBold
+titleText.TextSize = 14
+titleText.TextXAlignment = Enum.TextXAlignment.Center
+titleText.Parent = titleBar
+
+-- drag
+do
+    local dragging, dragStart, startPos
+    titleBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = root.Position
         end
     end)
- 
-    local Tabs = {
-        Stats           = Window:AddTab({ Title = "Stats", Icon = "align-end-horizontal" }),
-        MainTab         = Window:AddTab({ Title = "AutoFarm", Icon = "home" }),
-        VehicleTab      = Window:AddTab({ Title = "Dealership", Icon = "car" }),
-        Environment     = Window:AddTab({ Title = "Misc", Icon = "circle-ellipsis" }),
-        Settings        = Window:AddTab({ Title = "Settings", Icon = "Settings" }),
-        Webhoock        = Window:AddTab({ Title = "Webhook", Icon = "anchor" }),
-    }
- 
-    local Options = Fluent.Options
- 
-    do
-        local brightloop
- 
-        local function DayWeather()
-            game:GetService("Lighting").ClockTime = 12
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            root.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
         end
- 
-        local function NightWeather()
-            game:GetService("Lighting").ClockTime = 0
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
         end
- 
-        local function StartWeatherLoop(weatherFunction)
-            if brightloop then
-                brightloop:Disconnect() 
-            end
-            brightloop = game:GetService("RunService").RenderStepped:Connect(weatherFunction)
-        end
- 
-        local weatherStatus = Tabs.Environment:AddDropdown("Dropdown", {
-            Title = "Select Weather",
-            Values = {"Day", "Night"},
-            Multi = false,
-            Default = "",
-        })
-        
-        weatherStatus:OnChanged(function(Value)
-            if Value == "Day" then
-                StartWeatherLoop(DayWeather)
-            elseif Value == "Night" then
-                StartWeatherLoop(NightWeather)
-            else
-                if brightloop then
-                    brightloop:Disconnect() 
-                end
-            end
-        end)
- 
-        local ShadowToggle = Tabs.Environment:AddToggle("shaow", {Title = "Shadow Options", Default = false})
- 
-        ShadowToggle:OnChanged(function(Value)
-            game:GetService("Lighting").GlobalShadows = Value
-        end)
- 
-        function destroyListedObjects()
-            local objectsToDestroy = {
-                "AmbientLightRevamp",
-                "ChristmasEvent",
-                "Map.TrafficLight",
-                "Map.Tree",
-                "Map.17",
-                "Map.Chirstmas",
-                "Map.Ramadhan",
-                "Map.RoadLight"
-            }
-        
-            for _, objectName in ipairs(objectsToDestroy) do
-                local object
-                if objectName:find("%.") then
-                    local parts = {}
-                    for part in objectName:gmatch("[^%.]+") do
-                        table.insert(parts, part)
-                    end
-        
-                    object = workspace
-                    for _, partName in ipairs(parts) do
-                        object = object:FindFirstChild(partName)
-                        if not object then break end
-                    end
-                else
-                    object = workspace:FindFirstChild(objectName)
-                end
-        
-                if object then
-                    object:Destroy()
-                else
-                    warn(objectName .. " not found in workspace")
-                end
-            end
-        end
-        
-        Tabs.Environment:AddButton({
-            Title = "Boost FPS",
-            Description = "the effect will continue until you relog",
-            Callback = function()
-                destroyListedObjects()
-            end
-        })
- 
- 
-        -- [ FARM SECTION ]
-        local FarmSection = Tabs.MainTab:AddSection("AutoFarm")
- 
-        local truck_cooldown_teleport = 50
-        local cd = 0;
- 
-        local AmountCooldown = FarmSection:AddInput("Input", {
-            Title = "Coolown Teleport",
-            Default =  50,
-            Placeholder = "Recommended  50",
-            Numeric = true, -- Only allows numbers
-            Finished = false, -- Only calls callback when you press enter
-            Callback = function(Value)
-                truck_cooldown_teleport = Value
-            end
-        })    
- 
-        local CountdownTP =FarmSection:AddParagraph({
-            Title = "Countdown Teleport",
-            Content = "Teleport in "..tostring(cd)
-        })
- 
-        getgenv().SelectedJob = nil;
-        local JobDrop = FarmSection:AddDropdown("Dropdown", {
-            Title = "Select Job",
-            Values = {"Office Worker", "Janji Jiwa", "Truck Driver"},
-            Multi = false,
-            Default = getgenv().SelectedJob,
-        })
-        
-        JobDrop:OnChanged(function(Value)
-            getgenv().SelectedJob = Value
-        end)
- 
-        local Toggle = FarmSection:AddToggle("StartFarm", {Title = "Auto Farm", Default = false })
- 
-        Toggle:OnChanged(function()
-            if Options.StartFarm.Value == true then
-                if getgenv().SelectedJob ~= nil then
-                    if StopFarm == true then
-                        StopFarm = false
-                    end
-                    DoFarm(getgenv().SelectedJob)
-                else
-                    Fluent:Notify({
-                        Title = "tempest Hub",
-                        Content = "Please Select a Job First",
-                        Duration = 5 -- Set to nil to make the notification not disappear
-                    })
-                end
-            else
-                if string.find(tostring(getgenv().SelectedJob), "Driver") then
-                    cd = 0;
-                end 
-                StopFarm = true
-            end
- 
-        end)
-        local StatsSection = Tabs.Stats:AddSection("Stats")
- 
-        local ClientCash = StatsSection:AddParagraph({
-            Title = "Your Cash",
-            Content = LP:FindFirstChild("PlayerGui").Main.Container.Hub.CashFrame.Frame.TextLabel.Text
-        })
- 
-        local ClientEarnings =  StatsSection:AddParagraph({
-            Title = "Earnings Cash",
-            Content = LP:FindFirstChild("PlayerGui").PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value.Text
-        })
- 
-        local ClientTime =  StatsSection:AddParagraph({
-            Title = "Farming Time",
-            Content = "You're not start Auto Farming"
-        })
- 
-        -- [ SNIPER BOX ]
-        local BoxSniper = Tabs.Environment:AddSection("Box")
- 
-        BoxSniper:AddButton({
-            Title = "Daily Box",
-            Description = "",
-            Callback = function()
-                local args = {
-                    [1] = "Claim"
-                }
-                game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Box:FireServer(unpack(args))
-            end
-        })
- 
-        BoxSniper:AddButton({
-            Title = "Gamepass Box",
-            Description = "",
-            Callback = function()
-                local args = {
-                    [1] = "Buy",
-                    [2] = "Gamepass Box"
-                }
-                game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Box:FireServer(unpack(args))
-            end
-        })
- 
-        BoxSniper:AddButton({
-            Title = "Limited Box",
-            Description = "",
-            Callback = function()
-                local args = {
-                    [1] = "Buy",
-                    [2] = "Limited Box"
-                }
-                game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Box:FireServer(unpack(args))
-            end
-        })
- 
-        local dealershipParent = workspace.Etc:FindFirstChild("Dealership")
-        local dealershipNames = {}
-        local dealershipPrompts = {}
- 
-        if dealershipParent then
-            for _, child in ipairs(dealershipParent:GetChildren()) do
-                table.insert(dealershipNames, child.Name)
-                dealershipPrompts[child.Name] = child.Prompt
-            end
-        end
- 
-        local DealershipJakarta = Tabs.VehicleTab:AddDropdown("Dropdown", {
-            Title = "Dealership",
-            Values = dealershipNames,
-            Multi = false,
-            Default = "",
-        })
- 
-        DealershipJakarta:OnChanged(function(Value)
-            local promptToFire = dealershipPrompts[Value]
-            if promptToFire then
-                fireproximityprompt(promptToFire)
-            end
-        end)
- 
-        function CashFormat(cash)
-            local v70 = 1
-            local v73 = string.len(cash)
-            local v74 = v73 - 1
-            local v77 = math.floor((v74) / 3)
-            local v78 = v77
-            local v79 = 1
-            for v70 = v70, v78, v79 do
-                v73 = string.sub
-                v77 = v73(cash, 1, (-3) * v70 - v70)
-                v74 = string.sub
-                cash = v77 .. "," .. v74(cash, (-3) * v70 - v70 + 1)
-            end
-            v79 = "RP. "
-            v78 = v79 .. cash
-            return v78
-        
-        end
- 
-        function DoFarm(job)
-            if job == "Truck Driver" then
-                game:GetService("VirtualInputManager"):SendKeyEvent(false, "U", false, game)
-                wait(0.8)
-                local args = { "Truck" }
-                game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Job:FireServer(unpack(args))
-                game.Workspace.Gravity = 10
-                wait(2)
-                game.Workspace.Gravity = 0
- 
-                local TweenService = game:GetService("TweenService")
-                local HumanoidRootPart = LP.Character.HumanoidRootPart
-                local targetCFrame = CFrame.new(-21799.8, 1042.65, -26797.7)
-                local tweenInfo = TweenInfo.new(0.5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 0)
-                local tweenProperties = {CFrame = targetCFrame}
-                local tween = TweenService:Create(HumanoidRootPart, tweenInfo, tweenProperties)
-                tween:Play()
-                tween.Completed:Wait() 
- 
-                CheckStartJob() 
-                wait(5)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Truck.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Truck.Starter.Prompt)
-                game.Workspace.Gravity = 10
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Truck.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Truck.Starter.Prompt)
-                wait(2)
-                local destination = GetWaypointName()
-                wait(1)
-                game.Workspace.Gravity = 100
-                wait(1)
-                SpawnTruck()
-                wait(4)
-                GetInsideOfCar()
-                wait(3)
-                RemoveTrailerFromTruck()
-                wait()
-                wait(0.5)
-                TruckFarm(StopFarm)
-                GetTimer()
-            elseif job == "Office Worker" then
-                game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Job:FireServer("Office")
-                game.Workspace.Gravity = 10
-                wait(2)
-                game.Workspace.Gravity = 0
-                TakeEarlyPoint(game:GetService("Workspace").Etc.Job.Office.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Office.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Office.Starter.Prompt)
-                game.Workspace.Gravity = 10
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Office.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.Office.Starter.Prompt)
-                wait(2)
-                local destination = GetWaypointName()
-                game.Workspace.Gravity = 100
-                wait(1)
-                repeat wait()
-                    DoQuestOffice()
-                until StopFarm == true
-            elseif job == "Janji Jiwa" then
-                local args = { "JanjiJiwa" }
-                game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Job:FireServer(unpack(args))
-                game.Workspace.Gravity = 10
-                wait(2)
-                game.Workspace.Gravity = 0
-                TakeEarlyPoint(game:GetService("Workspace").Etc.Job.JanjiJiwa.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.JanjiJiwa.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.JanjiJiwa.Starter.Prompt)
-                game.Workspace.Gravity = 10
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.JanjiJiwa.Starter.Prompt)
-                fireproximityprompt(game:GetService("Workspace").Etc.Job.JanjiJiwa.Starter.Prompt)
-                wait(2)
-                local destination = GetWaypointName()
-                game.Workspace.Gravity = 100
-                DoJanjijiwaFarm()
-            end
- 
-        end
-    
- 
-        function GetTimer()
-            local jobTime = tick()
-            local startTime = os.date("%H:%M:%S")
-            local startDate = os.date("%Y-%m-%d")
-        
-            while wait() do
-                local elapsedTime = tick() - jobTime
-                local timeText = ""
-        
-                if elapsedTime < 60 then
-                    timeText = string.format("%.1f seconds", elapsedTime)
-                elseif elapsedTime < 3600 then
-                    timeText = string.format("%.1f minutes", elapsedTime / 60)
-                else
-                    timeText = string.format("%.1f hours", elapsedTime / 3600)
-                end
-        
-                local currentTime = os.date("%H:%M:%S")
- 
-                ClientTime:SetDesc("You've been farming for: " .. timeText)
-            end
-        end
- 
-        local function GetDistance(Endpoint)
-            if typeof(Endpoint) == "Instance" then
-                Endpoint = Vector3.new(Endpoint.Position.X, LP.Character:FindFirstChild("HumanoidRootPart").Position.Y, Endpoint.Position.Z)
-            elseif typeof(Endpoint) == "CFrame" then
-                Endpoint = Vector3.new(Endpoint.Position.X, LP.Character:FindFirstChild("HumanoidRootPart").Position.Y, Endpoint.Position.Z)
-            end
-            local Magnitude = (Endpoint - LP.Character:FindFirstChild("HumanoidRootPart").Position).Magnitude
-            return Magnitude
-        end
- 
-        function TakeEarlyPoint(starterPrompts)
-            local waypointPosition = game:GetService("Workspace").Etc.Waypoint.Waypoint.Position
-            local humanoidRootPart = LP.Character.HumanoidRootPart
-            humanoidRootPart.CFrame = CFrame.new(waypointPosition)
-            wait(1.5)
-            for i = 1, 6 do
-                fireproximityprompt(starterPrompts)
-            end
-        end
- 
-        function SpawnJobCar(waypointPos, promts)
-            local waypointPosition = waypointPos
-            local playerName = LP.Name
-            local carIdentifier = "sCar"
-            LP.Character.HumanoidRootPart.CFrame = CFrame.new(waypointPosition)
- 
-            fireproximityprompt(promts)
-            wait(1)
-            fireproximityprompt(promts)
-        end
- 
-        function SpawnTruck()
-            local TweenService = game:GetService("TweenService")
-            local HumanoidRootPart = LP.Character.HumanoidRootPart
-            local waypointPosition = game.Workspace.Etc.Job.Truck.Spawner.Part.Position
-        
-            local tweenInfo = TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0)
-            
-            local tweenProperties = {
-                CFrame = CFrame.new(waypointPosition)
-            }
-        
-            local tween = TweenService:Create(HumanoidRootPart, tweenInfo, tweenProperties)
-            tween:Play()
-            tween.Completed:Wait() 
-        
-            fireproximityprompt(game.Workspace.Etc.Job.Truck.Spawner.Part.Prompt)
-            wait(1)
-            fireproximityprompt(game.Workspace.Etc.Job.Truck.Spawner.Part.Prompt)
-        end
- 
-        function GetInsideOfCar()
-            local playerName = LP.Name
-            local carIdentifier = "sCar"
-            local DriveSeat = game:GetService("Workspace").Vehicles[playerName .. carIdentifier]:WaitForChild("DriveSeat", 9e9)
-            local humanoidRootPart = LP.Character.HumanoidRootPart
-            humanoidRootPart.CFrame = CFrame.new(DriveSeat.Position)
-            wait(1.5)
-            local promptDriveSeat = DriveSeat.PromptDriveSeat
-            fireproximityprompt(promptDriveSeat)
-            wait(0.5)
-            if LP.Character.Humanoid.SeatPart == nil or LP.Character.Humanoid.SeatPart.Name ~= "DriveSeat" then
-                fireproximityprompt(promptDriveSeat)
-                wait(0.5)
-            end
-        end
- 
-        function RemoveTrailerFromTruck()
-            local playerName = LP.Name
-            local carIdentifier = "sCar"
-            local playerCar = game.Workspace.Vehicles[playerName .. carIdentifier]
-            for _, descendant in pairs(playerCar:GetDescendants()) do
-                if descendant.Name == "Trailer1" then
-                    descendant:Destroy()
-                end
-            end
-        end
- 
-        function safelyTeleportCar(playerCar, cframe)
-            if not playerCar or not cframe then return end
-            local playerPing = game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValueString()
-            local pingValue = tonumber(playerPing:match("%d+"))
-        
-            local waitTime = 0
-            local delayMessage = ""
-        
-            if pingValue > 100 then
-                waitTime = 10
-                delayMessage = "Adding delay of 10 seconds."
-            elseif pingValue > 80 then
-                waitTime = 8
-                delayMessage = "Adding delay of 8 seconds."
-            elseif pingValue < 30 then
-                waitTime = 5
-                delayMessage = "Adding delay of 5 seconds."
-            end
- 
-            CountdownTP:SetDesc(delayMessage)
-        
-            local success, errorMessage = pcall(function()
-                wait(waitTime) 
-                playerCar:SetPrimaryPartCFrame(cframe)
-                game.Workspace.Gravity = -5
-                CountdownTP:SetTitle("Teleported")
-                CountdownTP:SetDesc("Teleported successfully!")
-                wait(1)
-                game.Workspace.Gravity = 500
-            end)
-            if not success then
-                warn("Error teleporting car: " .. errorMessage)
-            end
-        end
- 
-        function TruckFarm(value)
-            task.spawn(function()
-                while wait() do
-                    if StopFarm then return end
-        
-                    local humanoid = LP.Character and LP.Character:FindFirstChild("Humanoid")
-                    if not humanoid or humanoid.SeatPart == nil or humanoid.SeatPart.Name ~= "DriveSeat" then
-                        return
-                    end
-        
-                    StartCountdown()
-        
-                    local waypointGui = game.Workspace.Etc.Waypoint.Waypoint:FindFirstChild("BillboardGui")
-                    local Waypoint = waypointGui and waypointGui.TextLabel.Text
-                    local playerName = LP.Name
-                    local carIdentifier = "sCar"
-                    local playerCar = game:GetService("Workspace").Vehicles:FindFirstChild(playerName .. carIdentifier)
-        
-                    if Waypoint == "PT.CDID Cargo Cirebon" then 
-                        safelyTeleportCar(playerCar, CFrame.new(-21803.8867, 1046.98877, -27817.0586, 0, 0, -1, 0, 1, 0, 1, 0, 0), 12)
-                    elseif Waypoint == "Rojod Semarang" then 
-                        safelyTeleportCar(playerCar, CFrame.new(-50889.6602, 1017.86719, -86514.7969), 12)
-                    else
-                        local waypointPosition = game:GetService("Workspace").Etc.Waypoint.Waypoint.Position
-                        safelyTeleportCar(playerCar, CFrame.new(waypointPosition), 7)
-                    end
-        
-                    wait(2.2) 
-                end
-            end)
-        end
- 
-        function DoJanjijiwaFarm()
-            task.spawn(function()
-                while wait() and not StopFarm do
-                    pcall(function()
-                        repeat
-                            TakeEarlyPoint(game:GetService("Workspace").Etc.Job.JanjiJiwa.Starter.Prompt)
-                            if LP.Backpack:FindFirstChild("Coffee") then
-                                game:GetService("ReplicatedStorage"):WaitForChild("NetworkContainer"):WaitForChild("RemoteEvents"):WaitForChild("JanjiJiwa"):FireServer("Delivery")
-                            end
-                        until StopFarm == true
-                    end)
-                end
- 
-            end)
-        end
- 
-        function DoQuestOffice()
-            for i = 0, 4 do
-                if StopFarm then break end
-                local quest = LP.PlayerGui.Job.Components.Container.Office.Frame.Question.Text
-                local Submit = LP.PlayerGui.Job.Components.Container.Office.Frame.SubmitButton
-                local splitQuest = string.split(quest, " ")
-                local num1 = tonumber(splitQuest[1])
-                local operator = splitQuest[2]
-                local num2 = tonumber(splitQuest[3])
-                local solved;
-                if operator == "+" then
-                    solved = tostring((num1 + num2))
-                elseif operator == "-" then
-                    solved = tostring(num1 - num2)
-                end
-                
-                LP.PlayerGui.Job.Components.Container.Office.Frame.TextBox.Text = string.match(solved, "%d+")
-                repeat wait(0.5) until LP.PlayerGui.Job.Components.Container.Office.Frame.TextBox.Text == string.match(solved, "%d+")
-                if (LP.PlayerGui.Job.Components.Container.Office.Frame.TextBox.Text == string.match(solved, "%d+")) then
-                    VIM:SendMouseButtonEvent(Submit.AbsolutePosition.X+Submit.AbsoluteSize.X/2,Submit.AbsolutePosition.Y+50,0,true,Submit,1)
-                    VIM:SendMouseButtonEvent(Submit.AbsolutePosition.X+Submit.AbsoluteSize.X/2,Submit.AbsolutePosition.Y+50,0,false,Submit,1)   
-                end
-            end
-        end
- 
- 
-        function StartCountdown()
-            for i = truck_cooldown_teleport, 1, -1 do
-                if StopFarm then break end;
-                cd = i
-                CountdownTP:SetTitle("Countdown Teleport")
-                CountdownTP:SetDesc("Teleport in "..tostring(cd))
-                wait(1)
-            end
-            
-        end
- 
-        function CheckStartJob()
-            local jobStarted = false
-            while not jobStarted do
-                wait()
-                local waypoint = assert(game.Workspace.Etc.Waypoint.Waypoint, "Waypoint not found!")
-                local waypointLabel = assert(waypoint.BillboardGui and waypoint.BillboardGui.TextLabel, "Waypoint label not found!")
-                local labelText = waypointLabel.Text
-                if labelText == "PT.Shad Cirebon" then
-                    LP.Character.HumanoidRootPart.CFrame = CFrame.new(-21799.8, 1042.65, -26797.7)
-                    local prompt = assert(game:GetService("Workspace").Etc.Job.Truck.Starter.Prompt, "Prompt not found!")
-                    for i = 1, 4 do
-                        fireproximityprompt(prompt)
-                    end
-                    game.Workspace.Gravity = 10
-                else
-                    jobStarted = true
-                end
-            end
-        end
- 
- 
-        function GetWaypointName()
-            local waypoint = assert(game.Workspace.Etc.Waypoint.Waypoint, "Waypoint not found!")
-            local waypointLabel = assert(waypoint:FindFirstChild("BillboardGui") and waypoint.BillboardGui:FindFirstChild("TextLabel"), "Waypoint label not found!")
-            return waypointLabel.Text
-        end
- 
-        function RefreshCash()
-            ClientCash:SetDesc(LP:FindFirstChild("PlayerGui").Main.Container.Hub.CashFrame.Frame.TextLabel.Text)
-            ClientEarnings:SetDesc(LP:FindFirstChild("PlayerGui").PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value.Text)
-        end
- 
-        LP:FindFirstChild("PlayerGui").Main.Container.Hub.CashFrame.Frame.TextLabel:GetPropertyChangedSignal("Text"):Connect(RefreshCash)
-        LP:FindFirstChild("PlayerGui").PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value:GetPropertyChangedSignal("Text"):Connect(RefreshCash)
- 
-    end
- 
-    function TimeTrialJakarta()
-        fireproximityprompt(workspace.Etc.Race.TimeTrial.Start.Prompt)
- 
-        local startTime = tick()
-        repeat RunS.Heartbeat:Wait() until tick() - startTime >= 10
- 
-        local playerName = LP.Name
-        local playerCar = game:GetService("Workspace").Vehicles[playerName .. "sCar"]
- 
-        if not playerCar then
-            print("Kendaraan player tidak ditemukan!")
-            return
-        end
- 
-        repeat RunS.Heartbeat:Wait() until tick() - startTime >= 15
-        
-        local checkpointCFrames = {
-            CFrame.new(-4922.92578, 41.3567047, 363.310974, 2.05039978e-05, -0.86604017, -0.499974549, 1.00000012, 2.05039978e-05, 5.49852848e-06, 5.49852848e-06, -0.499974549, 0.866040111),
-            CFrame.new(-3684.76489, 42.3644257, -526.991089, 2.07424164e-05, -0.57355696, -0.819165647, 0.99999994, 2.07424164e-05, 1.07884407e-05, 1.07884407e-05, -0.819165647, 0.573557019),
-            CFrame.new(-2025.33301, 46.4877014, -556.023926, -8.22544098e-06, 0.642762423, -0.766065776, 1.00000012, 7.9870224e-06, -3.75509262e-06, 3.75509262e-06, -0.766065776, -0.642762542),
-            CFrame.new(-1175.63403, 66.2507553, -29.6842384, -5.96046448e-07, 0.0871878564, -0.996191859, 1, 5.96046448e-07, -5.66244125e-07, 5.66244125e-07, -0.996191859, -0.087187767),
-            CFrame.new(-799.506531, 47.0191269, 1184.70581, -8.10623169e-06, -0.642762303, -0.766065598, 1, -8.10623169e-06, -3.78489494e-06, -3.78489494e-06, -0.766065598, 0.642762303),
-            CFrame.new(-1528.93933, 44.2638969, 2426.12964, 6.10947609e-05, -0.857243359, -0.514911354, 0.99999994, 6.10947609e-05, 1.69277191e-05, 1.69277191e-05, -0.514911354, 0.857243419),
-            CFrame.new(-3078.01807, 44.0052948, 5127.05176, 3.12328339e-05, -0.941413283, -0.33725512, 1, 3.12328339e-05, 5.42402267e-06, 5.42402267e-06, -0.33725512, 0.941413283),
-            CFrame.new(-3217.22119, 46.7632523, 5518.37402, -2.31266022e-05, 0.620019555, 0.78458631, 1, 2.31266022e-05, 1.12056732e-05, -1.12056732e-05, 0.78458631, -0.620019674),
-            CFrame.new(-3430.00879, 45.0853043, 5427.7749, -4.78029251e-05, 0.710414648, -0.703783453, 1.00000012, 4.76837158e-05, -1.96695328e-05, 1.96695328e-05, -0.703783453, -0.710414648),
-            CFrame.new(-4060.83228, 46.4606247, 5065.17041, -8.58306885e-06, 0.0378802717, 0.9992823, 1, 8.58306885e-06, 8.22544098e-06, -8.22544098e-06, 0.9992823, -0.0378801823),
-            CFrame.new(-4198.26904, 46.3244781, 5102.25586, 2.84910202e-05, -0.988597989, 0.150579125, 1, 2.84910202e-05, -2.16066837e-06, -2.16066837e-06, 0.150579125, 0.988597989),
-            CFrame.new(-4165.93652, 46.7464714, 4843.74316, 1.54972076e-06, -0.422563195, 0.906333447, 1, 1.54972076e-06, -9.83476639e-07, -9.83476639e-07, 0.906333447, 0.422563195),
-            CFrame.new(-4751.43848, 43.617115, 4931.35645, -6.43730164e-06, 0.173615277, 0.984813631, 1, 6.37769699e-06, 5.42402267e-06, -5.42402267e-06, 0.984813631, -0.173615336),
-            CFrame.new(-5305.7793, 46.3041267, 4970.16943, 4.0948391e-05, 0.966288626, -0.257461786, 1.00000012, -4.12464142e-05, 5.37931919e-06, -5.37931919e-06, -0.257461786, -0.966288805),
-            CFrame.new(-5081.28174, 45.4488754, 4867.95801, -1.66893005e-06, 0.198071688, 0.980187535, 1, 1.66893005e-06, 1.34110451e-06, -1.34110451e-06, 0.980187535, -0.198071718),
-            CFrame.new(-4683.97754, 46.3174934, 4793.32666, -5.24520874e-06, 0.203165472, 0.979144454, 1, 5.1856041e-06, 4.2617321e-06, -4.2617321e-06, 0.979144454, -0.203165531),
-            CFrame.new(-4192.91455, 45.5189095, 4713.36572, 2.10404396e-05, 0.957543075, 0.288290054, 0.99999994, -2.0980835e-05, -3.09944153e-06, 3.09944153e-06, 0.288290054, -0.957543135),
-            CFrame.new(-4277.23633, 43.0489655, 4203.81738, -4.42266464e-05, -0.999355972, 0.0358850844, 1, -4.42266464e-05, 7.93486834e-07, 7.93486834e-07, 0.0358850844, 0.999355912),
-            CFrame.new(-4404.104, 45.3556252, 3396.99365, 4.29153442e-05, -0.984804988, 0.173663557, 1, 4.29153442e-05, -3.75509262e-06, -3.75509262e-06, 0.173663557, 0.984805048),
-            CFrame.new(-4739.25293, 41.2888908, 1538.89795, 4.29153442e-05, -0.984804988, 0.173663557, 1, 4.29153442e-05, -3.75509262e-06, -3.75509262e-06, 0.173663557, 0.984805048),
-        }
- 
-        for i, checkpointCFrame in ipairs(checkpointCFrames) do
-            playerCar:SetPrimaryPartCFrame(checkpointCFrame)
-            RunS.Heartbeat:Wait()
-        end
-        
-        repeat RunS.Heartbeat:Wait() until tick() - startTime >= 71
- 
-        local finalCheckpointCFrame = CFrame.new(-4839.61328, 44.5184326, 945.549805, 1.57356262e-05, -0.986318946, 0.164848655, 1.00000012, 1.57356262e-05, -1.31875277e-06, -1.31875277e-06, 0.164848655, 0.986318886)
-        playerCar:SetPrimaryPartCFrame(finalCheckpointCFrame)
-    end
- 
-    function AntiAFK()
-        AFKVal = game:GetService("Players").LocalPlayer.Idled:Connect(function()
-            game:GetService("VirtualInputManager"):SendKeyEvent(true, "W", false, game)
-            wait()
-            game:GetService("VirtualInputManager"):SendKeyEvent(false, "W", false, game)
-        end)
-    end
- 
- 
- 
-    function FluentMisc()
-        SaveManager:SetLibrary(Fluent)
-        InterfaceManager:SetLibrary(Fluent)
- 
-        SaveManager:IgnoreThemeSettings()
-        SaveManager:SetIgnoreIndexes({})
- 
-        InterfaceManager:SetFolder("FluentScriptHub")
-        SaveManager:SetFolder("FluentScriptHub/specific-game")
- 
-        InterfaceManager:BuildInterfaceSection(Tabs.Settings)
-        SaveManager:BuildConfigSection(Tabs.Settings)
- 
-        Window:SelectTab(1)
- 
-        SaveManager:LoadAutoloadConfig()
-    end
-
-    -- [WEBHOOK FUNCTION] --
--- Tab Settings di Fluent
-local WebhookInput = Tabs.Webhook:AddInput("WebhookInput", {
-    Title = "Discord Webhook URL",
-    Placeholder = "https://discord.com/api/webhooks/...",
-    Default = "",
-    Finished = true,
-    Callback = function(Value)
-        getgenv().PlayerWebhook = Value
-    end
-})
-
-local WebhookToggle = Tabs.Webhook:AddToggle("WebhookToggle", {
-    Title = "Aktifkan Notifikasi Pendapatan",
-    Default = false
-})
-
--- Fungsi kirim webhook
-local function SendEarningsNotif(amount, total)
-    if not getgenv().PlayerWebhook or getgenv().PlayerWebhook == "" then
-        Fluent:Notify({
-            Title = "Webhook",
-            Content = "Masukkan URL Webhook dulu!",
-            Duration = 3
-        })
-        return
-    end
-
-    local HttpService = game:GetService("HttpService")
-    local data = HttpService:JSONEncode({
-        embeds = {{
-            title = "💰 Notifikasi Pendapatan",
-            fields = {
-                {name = "Pendapatan", value = LP:FindFirstChild("PlayerGui").PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value.Text, inline = true},
-                {name = "Total", value = tostring(total), inline = true},
-            },
-            color = 65280
-        }}
-    })
-
-    pcall(function()
-        HttpService:RequestAsync({
-            Url = getgenv().PlayerWebhook,
-            Method = "POST",
-            Headers = {["Content-Type"] = "application/json"},
-            Body = data
-        })
     end)
 end
 
--- Monitor perubahan cash
-local previousCash = 0
-local totalEarnings = 0
+-- ===================== SIDEBAR =====================
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 180, 1, -52)
+sidebar.Position = UDim2.fromOffset(10, 46)
+sidebar.BackgroundColor3 = SIDEBAR_BG
+sidebar.BorderSizePixel = 0
+sidebar.Parent = root
 
-game:GetService("RunService").Heartbeat:Connect(function()
-    if not WebhookToggle.Value then return end
-    
-    local currentCashText = LP.PlayerGui.Main.Container.Hub
-        .CashFrame.Frame.TextLabel.Text
-    local currentCash = tonumber(currentCashText:gsub("%D", "")) or 0
+local sbCorner = Instance.new("UICorner")
+sbCorner.CornerRadius = UDim.new(0, 8)
+sbCorner.Parent = sidebar
 
-    if currentCash > previousCash then
-        local earned = currentCash - previousCash
-        totalEarnings = totalEarnings + earned
-        SendEarningsNotif(earned, totalEarnings)
+local sidebarLayout = Instance.new("UIListLayout")
+sidebarLayout.Padding = UDim.new(0, 4)
+sidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+sidebarLayout.Parent = sidebar
+
+local sidebarPad = Instance.new("UIPadding")
+sidebarPad.PaddingTop = UDim.new(0, 10)
+sidebarPad.PaddingLeft = UDim.new(0, 10)
+sidebarPad.PaddingRight = UDim.new(0, 10)
+sidebarPad.Parent = sidebar
+
+-- ===================== CONTENT =====================
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -210, 1, -52)
+content.Position = UDim2.fromOffset(200, 46)
+content.BackgroundColor3 = BG
+content.BorderSizePixel = 0
+content.Parent = root
+
+-- ===================== TABS =====================
+local tabs = {}
+local activeTab = nil
+
+local function addTab(name)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 34)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    btn.BackgroundTransparency = 1
+    btn.Text = "  " .. name
+    btn.TextColor3 = TEXT_SEC
+    btn.Font = Enum.Font.GothamMedium
+    btn.TextSize = 13
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.AutoButtonColor = false
+    btn.Parent = sidebar
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = btn
+
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.fromScale(1, 1)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 4
+    page.ScrollBarImageColor3 = ACCENT
+    page.Visible = false
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.Parent = content
+
+    local pageLayout = Instance.new("UIListLayout")
+    pageLayout.Padding = UDim.new(0, 8)
+    pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    pageLayout.Parent = page
+
+    local pagePad = Instance.new("UIPadding")
+    pagePad.PaddingTop = UDim.new(0, 8)
+    pagePad.PaddingLeft = UDim.new(0, 8)
+    pagePad.PaddingRight = UDim.new(0, 8)
+    pagePad.PaddingBottom = UDim.new(0, 8)
+    pagePad.Parent = page
+
+    local function activate()
+        if activeTab then
+            activeTab.btn.BackgroundTransparency = 1
+            activeTab.btn.TextColor3 = TEXT_SEC
+            activeTab.page.Visible = false
+        end
+        btn.BackgroundTransparency = 0
+        btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+        btn.TextColor3 = TEXT
+        page.Visible = true
+        activeTab = { btn = btn, page = page }
     end
 
-    previousCash = currentCash
+    btn.MouseButton1Click:Connect(activate)
+    tabs[name] = { btn = btn, page = page, activate = activate }
+    if not activeTab then activate() end
+    return page
+end
+
+-- ===================== WIDGET BUILDERS =====================
+local function addSection(page, title)
+    local sec = Instance.new("Frame")
+    sec.Size = UDim2.new(1, 0, 0, 0)
+    sec.AutomaticSize = Enum.AutomaticSize.Y
+    sec.BackgroundColor3 = ELEMENT_BG
+    sec.BorderSizePixel = 0
+    sec.Parent = page
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = sec
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingTop = UDim.new(0, 10)
+    pad.PaddingBottom = UDim.new(0, 10)
+    pad.PaddingLeft = UDim.new(0, 12)
+    pad.PaddingRight = UDim.new(0, 12)
+    pad.Parent = sec
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 8)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = sec
+
+    if title then
+        local t = Instance.new("TextLabel")
+        t.Size = UDim2.new(1, 0, 0, 18)
+        t.BackgroundTransparency = 1
+        t.Text = title
+        t.TextColor3 = TEXT_SEC
+        t.Font = Enum.Font.GothamBold
+        t.TextSize = 11
+        t.TextXAlignment = Enum.TextXAlignment.Left
+        t.LayoutOrder = -1
+        t.Parent = sec
+    end
+
+    return sec
+end
+
+local function addToggle(sec, title, desc, default, cb)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 40)
+    row.BackgroundTransparency = 1
+    row.Parent = sec
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -60, 0, 20)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = title
+    lbl.TextColor3 = TEXT
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 13
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local d = Instance.new("TextLabel")
+    d.Size = UDim2.new(1, -60, 0, 16)
+    d.Position = UDim2.fromOffset(0, 20)
+    d.BackgroundTransparency = 1
+    d.Text = desc or ""
+    d.TextColor3 = TEXT_SEC
+    d.Font = Enum.Font.Gotham
+    d.TextSize = 11
+    d.TextXAlignment = Enum.TextXAlignment.Left
+    d.Parent = row
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.fromOffset(40, 22)
+    track.Position = UDim2.new(1, -40, 0.5, -11)
+    track.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    track.BorderSizePixel = 0
+    track.Parent = row
+
+    local tc = Instance.new("UICorner")
+    tc.CornerRadius = UDim.new(1, 0)
+    tc.Parent = track
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(18, 18)
+    knob.Position = UDim2.fromOffset(2, 2)
+    knob.BackgroundColor3 = TEXT
+    knob.BorderSizePixel = 0
+    knob.Parent = track
+
+    local kc = Instance.new("UICorner")
+    kc.CornerRadius = UDim.new(1, 0)
+    kc.Parent = knob
+
+    local state = default or false
+
+    local function apply(v)
+        state = v
+        track.BackgroundColor3 = v and ACCENT or Color3.fromRGB(60, 60, 60)
+        Tween:Create(knob, TweenInfo.new(0.15), {
+            Position = v and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
+        }):Play()
+        if cb then cb(v) end
+    end
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = row
+    btn.MouseButton1Click:Connect(function() apply(not state) end)
+
+    return { Value = state, Set = apply }
+end
+
+local function addButton(sec, title, cb)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, 0, 0, 34)
+    b.BackgroundColor3 = ACCENT
+    b.Text = title
+    b.TextColor3 = TEXT
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 13
+    b.AutoButtonColor = false
+    b.Parent = sec
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = b
+
+    b.MouseButton1Click:Connect(function()
+        if cb then cb() end
+    end)
+    return b
+end
+
+local function addInput(sec, title, placeholder, default, cb)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 50)
+    row.BackgroundTransparency = 1
+    row.Parent = sec
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 18)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = title
+    lbl.TextColor3 = TEXT
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(1, 0, 0, 28)
+    box.Position = UDim2.fromOffset(0, 20)
+    box.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    box.BorderSizePixel = 0
+    box.Text = default or ""
+    box.PlaceholderText = placeholder or ""
+    box.TextColor3 = TEXT
+    box.PlaceholderColor3 = TEXT_SEC
+    box.Font = Enum.Font.Gotham
+    box.TextSize = 12
+    box.TextXAlignment = Enum.TextXAlignment.Left
+    box.ClearTextOnFocus = false
+    box.Parent = row
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = box
+
+    local p = Instance.new("UIPadding")
+    p.PaddingLeft = UDim.new(0, 8)
+    p.Parent = box
+
+    box.FocusLost:Connect(function()
+        if cb then cb(box.Text) end
+    end)
+
+    return { Value = default or "", Set = function(v) box.Text = v end }
+end
+
+local function addDropdown(sec, title, values, cb)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 50)
+    row.BackgroundTransparency = 1
+    row.ClipsDescendants = false
+    row.Parent = sec
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 18)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = title
+    lbl.TextColor3 = TEXT
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = row
+
+    local sel = Instance.new("TextButton")
+    sel.Size = UDim2.new(1, 0, 0, 28)
+    sel.Position = UDim2.fromOffset(0, 20)
+    sel.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    sel.Text = "Select..."
+    sel.TextColor3 = TEXT_SEC
+    sel.Font = Enum.Font.Gotham
+    sel.TextSize = 12
+    sel.TextXAlignment = Enum.TextXAlignment.Left
+    sel.AutoButtonColor = false
+    sel.ZIndex = 5
+    sel.Parent = row
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = sel
+
+    local p = Instance.new("UIPadding")
+    p.PaddingLeft = UDim.new(0, 8)
+    p.Parent = sel
+
+    local list = Instance.new("Frame")
+    list.Size = UDim2.new(1, 0, 0, 0)
+    list.Position = UDim2.fromOffset(0, 50)
+    list.AutomaticSize = Enum.AutomaticSize.Y
+    list.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    list.BorderSizePixel = 0
+    list.Visible = false
+    list.ZIndex = 10
+    list.Parent = row
+
+    local lc = Instance.new("UICorner")
+    lc.CornerRadius = UDim.new(0, 6)
+    lc.Parent = list
+
+    local ll = Instance.new("UIListLayout")
+    ll.Padding = UDim.new(0, 2)
+    ll.Parent = list
+
+    local lp = Instance.new("UIPadding")
+    lp.PaddingTop = UDim.new(0, 4)
+    lp.PaddingBottom = UDim.new(0, 4)
+    lp.Parent = list
+
+    local chosen = nil
+
+    for _, v in ipairs(values) do
+        local item = Instance.new("TextButton")
+        item.Size = UDim2.new(1, 0, 0, 26)
+        item.BackgroundTransparency = 1
+        item.Text = "  " .. v
+        item.TextColor3 = TEXT
+        item.Font = Enum.Font.Gotham
+        item.TextSize = 12
+        item.TextXAlignment = Enum.TextXAlignment.Left
+        item.AutoButtonColor = false
+        item.ZIndex = 11
+        item.Parent = list
+
+        item.MouseButton1Click:Connect(function()
+            chosen = v
+            sel.Text = v
+            sel.TextColor3 = TEXT
+            list.Visible = false
+            if cb then cb(v) end
+        end)
+    end
+
+    sel.MouseButton1Click:Connect(function()
+        list.Visible = not list.Visible
+    end)
+
+    return { Value = chosen, Set = function(v) chosen = v; sel.Text = v; sel.TextColor3 = TEXT end }
+end
+
+local function addParagraph(sec, title, desc)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 40)
+    row.BackgroundTransparency = 1
+    row.Parent = sec
+
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, 0, 0, 18)
+    t.BackgroundTransparency = 1
+    t.Text = title
+    t.TextColor3 = TEXT
+    t.Font = Enum.Font.GothamMedium
+    t.TextSize = 12
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.Parent = row
+
+    local d = Instance.new("TextLabel")
+    d.Size = UDim2.new(1, 0, 0, 18)
+    d.Position = UDim2.fromOffset(0, 18)
+    d.BackgroundTransparency = 1
+    d.Text = desc or ""
+    d.TextColor3 = TEXT_SEC
+    d.Font = Enum.Font.Gotham
+    d.TextSize = 11
+    d.TextXAlignment = Enum.TextXAlignment.Left
+    d.Parent = row
+
+    return {
+        SetTitle = function(_, v) t.Text = v end,
+        SetDesc = function(_, v) d.Text = v end,
+    }
+end
+
+-- ===================== NOTIFY =====================
+local notifyCounter = 0
+local function notify(title, content, duration)
+    duration = duration or 4
+    notifyCounter = notifyCounter + 1
+
+    local n = Instance.new("Frame")
+    n.Size = UDim2.fromOffset(280, 60)
+    n.Position = UDim2.new(1, -300, 1, -80 - ((notifyCounter - 1) * 70))
+    n.BackgroundColor3 = ELEMENT_BG
+    n.BorderSizePixel = 0
+    n.ZIndex = 200
+    n.Parent = screenGui
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 10)
+    c.Parent = n
+
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, -20, 0, 20)
+    t.Position = UDim2.fromOffset(10, 8)
+    t.BackgroundTransparency = 1
+    t.Text = title
+    t.TextColor3 = TEXT
+    t.Font = Enum.Font.GothamBold
+    t.TextSize = 13
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.ZIndex = 201
+    t.Parent = n
+
+    local d = Instance.new("TextLabel")
+    d.Size = UDim2.new(1, -20, 0, 24)
+    d.Position = UDim2.fromOffset(10, 30)
+    d.BackgroundTransparency = 1
+    d.Text = content
+    d.TextColor3 = TEXT_SEC
+    d.Font = Enum.Font.Gotham
+    d.TextSize = 11
+    d.TextWrapped = true
+    d.TextXAlignment = Enum.TextXAlignment.Left
+    d.ZIndex = 201
+    d.Parent = n
+
+    task.delay(duration, function()
+        pcall(function()
+            Tween:Create(n, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
+            wait(0.3)
+            n:Destroy()
+            notifyCounter = notifyCounter - 1
+        end)
+    end)
+end
+
+-- ===================== BUILD DEMO TABS =====================
+local Page1 = addTab("Demo 1")
+local Page2 = addTab("Demo 2")
+local Page3 = addTab("Demo 3")
+
+local sec1 = addSection(Page1, "Basic Widgets")
+addToggle(sec1, "Toggle Example", "Click to flip", false, function(v)
+    print("[Demo] Toggle:", v)
+end)
+addButton(sec1, "Button Example", function()
+    notify("Demo", "Button clicked!", 3)
+end)
+addInput(sec1, "Input Example", "Type here...", "", function(v)
+    print("[Demo] Input:", v)
 end)
 
+local sec2 = addSection(Page2, "More Widgets")
+addDropdown(sec2, "Dropdown Example", {"Option A", "Option B", "Option C"}, function(v)
+    print("[Demo] Dropdown:", v)
+    notify("Demo", "Selected: " .. v, 3)
+end)
+local para = addParagraph(sec2, "Paragraph Example", "This is a description")
+task.delay(2, function()
+    para:SetDesc("Description updated after 2s")
+end)
 
-game:GetService("RbxAnalyticsService"):GetClientId(),
+local sec3 = addSection(Page3, "Notify & Close")
+addButton(sec3, "Show Notification", function()
+    notify("Hello", "This is a test notification", 4)
+end)
+addButton(sec3, "Close UI", function()
+    screenGui:Destroy()
+end)
 
- 
-    -- [ CALLBACK FUNCTION ] -- 
-    FluentMisc()
-    AntiAFK()
-    DestroyLogger()
+-- ===================== START =====================
+notify("Tempest Hub", "UI loaded · drag the title bar", 5)

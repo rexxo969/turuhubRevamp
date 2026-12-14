@@ -1,5 +1,5 @@
 -- Lua | macos_ui_test.lua | Delta Executor
--- Single-window macOS-style UI test — no features.
+-- Single-window macOS-style UI, smaller, liquid glass — no features.
 
 repeat wait() until game:IsLoaded()
 
@@ -10,14 +10,16 @@ local LP      = Players.LocalPlayer
 
 -- ===================== PALETTE =====================
 local ACCENT     = Color3.fromHex("#007aff")
-local BG         = Color3.fromHex("#1e1e1e")
-local SIDEBAR_BG = Color3.fromHex("#252525")
-local ELEMENT_BG = Color3.fromHex("#2d2d2d")
+local GLASS_BG   = Color3.fromRGB(30, 30, 30)   -- base gelap
+local SIDEBAR_BG = Color3.fromRGB(38, 38, 38)
+local ELEMENT_BG = Color3.fromRGB(52, 52, 52)
 local TEXT       = Color3.fromHex("#ffffff")
 local TEXT_SEC   = Color3.fromHex("#a0a0a0")
 local RED        = Color3.fromHex("#ff5f56")
 local YELLOW     = Color3.fromHex("#ffbd2e")
 local GREEN      = Color3.fromHex("#27c93f")
+
+local W, H = 520, 400
 
 -- ===================== SCREEN GUI =====================
 local screenGui = Instance.new("ScreenGui")
@@ -27,54 +29,101 @@ screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
 if not screenGui.Parent then screenGui.Parent = LP:FindFirstChild("PlayerGui") end
 
--- blur di camera (Delta-safe)
+-- blur lebih kuat di belakang (liquid glass)
 pcall(function()
     local cam = workspace.CurrentCamera
     local blur = cam:FindFirstChild("MacTestBlur") or Instance.new("BlurEffect", cam)
     blur.Name = "MacTestBlur"
-    blur.Size = 12
+    blur.Size = 18
 end)
 
 -- ===================== ROOT WINDOW =====================
 local root = Instance.new("Frame")
 root.Name = "Window"
-root.Size = UDim2.fromOffset(620, 480)
-root.Position = UDim2.new(0.5, -310, 0.5, -240)
-root.BackgroundColor3 = BG
+root.Size = UDim2.fromOffset(W, H)
+root.Position = UDim2.new(0.5, -W/2, 0.5, -H/2)
+root.BackgroundColor3 = GLASS_BG
+root.BackgroundTransparency = 0.25      -- kaca: semi transparan
 root.BorderSizePixel = 0
 root.Parent = screenGui
 
 local rootCorner = Instance.new("UICorner")
-rootCorner.CornerRadius = UDim.new(0, 12)
+rootCorner.CornerRadius = UDim.new(0, 14)
 rootCorner.Parent = root
 
+-- liquid sheen: gradient vertikal (atas lebih terang, bawah lebih gelap)
+local glassGradient = Instance.new("UIGradient")
+glassGradient.Rotation = 90
+glassGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0.0, Color3.fromRGB(70, 70, 70)),
+    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(40, 40, 40)),
+    ColorSequenceKeypoint.new(1.0, Color3.fromRGB(20, 20, 20)),
+})
+glassGradient.Parent = root
+
+-- stroke gradient tipis (highlight atas)
 local rootStroke = Instance.new("UIStroke")
-rootStroke.Color = Color3.fromRGB(0, 0, 0)
-rootStroke.Transparency = 0.5
 rootStroke.Thickness = 1
+rootStroke.Transparency = 0.2
+rootStroke.Color = Color3.fromRGB(255, 255, 255)
+local strokeGradient = Instance.new("UIGradient")
+strokeGradient.Rotation = 90
+strokeGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 120, 120)),
+    ColorSequenceKeypoint.new(1.0, Color3.fromRGB(40, 40, 40)),
+})
+strokeGradient.Parent = rootStroke
 rootStroke.Parent = root
+
+-- highlight overlay: strip tipis di atas untuk efek kilap kaca
+local gloss = Instance.new("Frame")
+gloss.Name = "Gloss"
+gloss.Size = UDim2.new(1, 0, 0, 45)
+gloss.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+gloss.BackgroundTransparency = 0.88
+gloss.BorderSizePixel = 0
+gloss.ZIndex = 2
+gloss.Parent = root
+local glossCorner = Instance.new("UICorner")
+glossCorner.CornerRadius = UDim.new(0, 14)
+glossCorner.Parent = gloss
+local glossGrad = Instance.new("UIGradient")
+glossGrad.Rotation = 90
+glossGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(1.0, Color3.fromRGB(255, 255, 255)),
+})
+glossGrad.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0.0, 0.0),
+    NumberSequenceKeypoint.new(1.0, 1.0),
+})
+glossGrad.Parent = gloss
 
 -- ===================== TITLE BAR =====================
 local titleBar = Instance.new("Frame")
 titleBar.Name = "TitleBar"
-titleBar.Size = UDim2.new(1, 0, 0, 40)
+titleBar.Size = UDim2.new(1, 0, 0, 36)
 titleBar.BackgroundTransparency = 1
+titleBar.ZIndex = 3
 titleBar.Parent = root
 
 local lightHolder = Instance.new("Frame")
-lightHolder.Size = UDim2.fromOffset(60, 14)
-lightHolder.Position = UDim2.fromOffset(14, 13)
+lightHolder.Size = UDim2.fromOffset(54, 12)
+lightHolder.Position = UDim2.fromOffset(12, 12)
 lightHolder.BackgroundTransparency = 1
+lightHolder.ZIndex = 4
 lightHolder.Parent = titleBar
 
 local function makeLight(x, color, onClick)
     local c = Instance.new("TextButton")
-    c.Size = UDim2.fromOffset(12, 12)
+    c.Size = UDim2.fromOffset(11, 11)
     c.Position = UDim2.fromOffset(x, 0)
     c.BackgroundColor3 = color
     c.BorderSizePixel = 0
     c.Text = ""
     c.AutoButtonColor = false
+    c.ZIndex = 5
     c.Parent = lightHolder
 
     local cr = Instance.new("UICorner")
@@ -83,7 +132,7 @@ local function makeLight(x, color, onClick)
 
     local st = Instance.new("UIStroke")
     st.Color = Color3.fromRGB(0, 0, 0)
-    st.Transparency = 0.5
+    st.Transparency = 0.6
     st.Thickness = 1
     st.Parent = c
 
@@ -94,40 +143,41 @@ end
 local function closeUI() screenGui:Destroy() end
 
 local function minimizeUI()
-    if root.Size.Y.Offset == 40 then
-        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(620, 480)}):Play()
+    if root.Size.Y.Offset == 36 then
+        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, H)}):Play()
     else
-        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(620, 40)}):Play()
+        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, 36)}):Play()
     end
 end
 
 local function maximizeUI()
-    if root.Size.X.Offset == 620 then
+    if root.Size.X.Offset == W then
         Tween:Create(root, TweenInfo.new(0.2), {
-            Size = UDim2.fromOffset(900, 600),
-            Position = UDim2.new(0.5, -450, 0.5, -300),
+            Size = UDim2.fromOffset(760, 500),
+            Position = UDim2.new(0.5, -380, 0.5, -250),
         }):Play()
     else
         Tween:Create(root, TweenInfo.new(0.2), {
-            Size = UDim2.fromOffset(620, 480),
-            Position = UDim2.new(0.5, -310, 0.5, -240),
+            Size = UDim2.fromOffset(W, H),
+            Position = UDim2.new(0.5, -W/2, 0.5, -H/2),
         }):Play()
     end
 end
 
 makeLight(0,  RED,    closeUI)
-makeLight(20, YELLOW, minimizeUI)
-makeLight(40, GREEN,  maximizeUI)
+makeLight(18, YELLOW, minimizeUI)
+makeLight(36, GREEN,  maximizeUI)
 
 local titleText = Instance.new("TextLabel")
-titleText.Size = UDim2.new(1, -120, 1, 0)
-titleText.Position = UDim2.fromOffset(90, 0)
+titleText.Size = UDim2.new(1, -110, 1, 0)
+titleText.Position = UDim2.fromOffset(82, 0)
 titleText.BackgroundTransparency = 1
 titleText.Text = "Tempest Hub"
 titleText.TextColor3 = TEXT
 titleText.Font = Enum.Font.GothamBold
-titleText.TextSize = 14
+titleText.TextSize = 13
 titleText.TextXAlignment = Enum.TextXAlignment.Center
+titleText.ZIndex = 4
 titleText.Parent = titleBar
 
 -- drag
@@ -161,14 +211,16 @@ end
 
 -- ===================== SIDEBAR =====================
 local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 180, 1, -52)
-sidebar.Position = UDim2.fromOffset(10, 46)
+sidebar.Size = UDim2.new(0, 150, 1, -48)
+sidebar.Position = UDim2.fromOffset(8, 42)
 sidebar.BackgroundColor3 = SIDEBAR_BG
+sidebar.BackgroundTransparency = 0.45
 sidebar.BorderSizePixel = 0
+sidebar.ZIndex = 3
 sidebar.Parent = root
 
 local sbCorner = Instance.new("UICorner")
-sbCorner.CornerRadius = UDim.new(0, 8)
+sbCorner.CornerRadius = UDim.new(0, 10)
 sbCorner.Parent = sidebar
 
 local sidebarLayout = Instance.new("UIListLayout")
@@ -177,17 +229,17 @@ sidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
 sidebarLayout.Parent = sidebar
 
 local sidebarPad = Instance.new("UIPadding")
-sidebarPad.PaddingTop = UDim.new(0, 10)
-sidebarPad.PaddingLeft = UDim.new(0, 10)
-sidebarPad.PaddingRight = UDim.new(0, 10)
+sidebarPad.PaddingTop = UDim.new(0, 8)
+sidebarPad.PaddingLeft = UDim.new(0, 8)
+sidebarPad.PaddingRight = UDim.new(0, 8)
 sidebarPad.Parent = sidebar
 
 -- ===================== CONTENT =====================
 local content = Instance.new("Frame")
-content.Size = UDim2.new(1, -210, 1, -52)
-content.Position = UDim2.fromOffset(200, 46)
-content.BackgroundColor3 = BG
-content.BorderSizePixel = 0
+content.Size = UDim2.new(1, -172, 1, -48)
+content.Position = UDim2.fromOffset(164, 42)
+content.BackgroundTransparency = 1
+content.ZIndex = 3
 content.Parent = root
 
 -- ===================== TABS =====================
@@ -196,15 +248,16 @@ local activeTab = nil
 
 local function addTab(name)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 34)
-    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    btn.Size = UDim2.new(1, 0, 0, 30)
+    btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     btn.BackgroundTransparency = 1
     btn.Text = "  " .. name
     btn.TextColor3 = TEXT_SEC
     btn.Font = Enum.Font.GothamMedium
-    btn.TextSize = 13
+    btn.TextSize = 12
     btn.TextXAlignment = Enum.TextXAlignment.Left
     btn.AutoButtonColor = false
+    btn.ZIndex = 4
     btn.Parent = sidebar
 
     local c = Instance.new("UICorner")
@@ -215,23 +268,24 @@ local function addTab(name)
     page.Size = UDim2.fromScale(1, 1)
     page.BackgroundTransparency = 1
     page.BorderSizePixel = 0
-    page.ScrollBarThickness = 4
+    page.ScrollBarThickness = 3
     page.ScrollBarImageColor3 = ACCENT
     page.Visible = false
     page.CanvasSize = UDim2.new(0, 0, 0, 0)
     page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.ZIndex = 4
     page.Parent = content
 
     local pageLayout = Instance.new("UIListLayout")
-    pageLayout.Padding = UDim.new(0, 8)
+    pageLayout.Padding = UDim.new(0, 6)
     pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
     pageLayout.Parent = page
 
     local pagePad = Instance.new("UIPadding")
-    pagePad.PaddingTop = UDim.new(0, 8)
-    pagePad.PaddingLeft = UDim.new(0, 8)
-    pagePad.PaddingRight = UDim.new(0, 8)
-    pagePad.PaddingBottom = UDim.new(0, 8)
+    pagePad.PaddingTop = UDim.new(0, 6)
+    pagePad.PaddingLeft = UDim.new(0, 6)
+    pagePad.PaddingRight = UDim.new(0, 6)
+    pagePad.PaddingBottom = UDim.new(0, 6)
     pagePad.Parent = page
 
     local function activate()
@@ -240,8 +294,8 @@ local function addTab(name)
             activeTab.btn.TextColor3 = TEXT_SEC
             activeTab.page.Visible = false
         end
-        btn.BackgroundTransparency = 0
-        btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+        btn.BackgroundTransparency = 0.55
+        btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         btn.TextColor3 = TEXT
         page.Visible = true
         activeTab = { btn = btn, page = page }
@@ -254,40 +308,53 @@ local function addTab(name)
 end
 
 -- ===================== WIDGET BUILDERS =====================
+local function glassify(frame, cornerRadius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, cornerRadius or 8)
+    c.Parent = frame
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 1
+    stroke.Transparency = 0.6
+    stroke.Color = Color3.fromRGB(255, 255, 255)
+    stroke.Parent = frame
+    return c
+end
+
 local function addSection(page, title)
     local sec = Instance.new("Frame")
     sec.Size = UDim2.new(1, 0, 0, 0)
     sec.AutomaticSize = Enum.AutomaticSize.Y
     sec.BackgroundColor3 = ELEMENT_BG
+    sec.BackgroundTransparency = 0.45
     sec.BorderSizePixel = 0
+    sec.ZIndex = 5
     sec.Parent = page
 
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 8)
-    c.Parent = sec
+    glassify(sec, 10)
 
     local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0, 10)
-    pad.PaddingBottom = UDim.new(0, 10)
-    pad.PaddingLeft = UDim.new(0, 12)
-    pad.PaddingRight = UDim.new(0, 12)
+    pad.PaddingTop = UDim.new(0, 8)
+    pad.PaddingBottom = UDim.new(0, 8)
+    pad.PaddingLeft = UDim.new(0, 10)
+    pad.PaddingRight = UDim.new(0, 10)
     pad.Parent = sec
 
     local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 8)
+    layout.Padding = UDim.new(0, 6)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = sec
 
     if title then
         local t = Instance.new("TextLabel")
-        t.Size = UDim2.new(1, 0, 0, 18)
+        t.Size = UDim2.new(1, 0, 0, 16)
         t.BackgroundTransparency = 1
         t.Text = title
         t.TextColor3 = TEXT_SEC
         t.Font = Enum.Font.GothamBold
-        t.TextSize = 11
+        t.TextSize = 10
         t.TextXAlignment = Enum.TextXAlignment.Left
         t.LayoutOrder = -1
+        t.ZIndex = 6
         t.Parent = sec
     end
 
@@ -296,36 +363,41 @@ end
 
 local function addToggle(sec, title, desc, default, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 40)
+    row.Size = UDim2.new(1, 0, 0, 36)
     row.BackgroundTransparency = 1
+    row.ZIndex = 6
     row.Parent = sec
 
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -60, 0, 20)
+    lbl.Size = UDim2.new(1, -52, 0, 18)
     lbl.BackgroundTransparency = 1
     lbl.Text = title
     lbl.TextColor3 = TEXT
     lbl.Font = Enum.Font.GothamMedium
-    lbl.TextSize = 13
+    lbl.TextSize = 12
     lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 7
     lbl.Parent = row
 
     local d = Instance.new("TextLabel")
-    d.Size = UDim2.new(1, -60, 0, 16)
-    d.Position = UDim2.fromOffset(0, 20)
+    d.Size = UDim2.new(1, -52, 0, 14)
+    d.Position = UDim2.fromOffset(0, 18)
     d.BackgroundTransparency = 1
     d.Text = desc or ""
     d.TextColor3 = TEXT_SEC
     d.Font = Enum.Font.Gotham
-    d.TextSize = 11
+    d.TextSize = 10
     d.TextXAlignment = Enum.TextXAlignment.Left
+    d.ZIndex = 7
     d.Parent = row
 
     local track = Instance.new("Frame")
-    track.Size = UDim2.fromOffset(40, 22)
-    track.Position = UDim2.new(1, -40, 0.5, -11)
+    track.Size = UDim2.fromOffset(36, 20)
+    track.Position = UDim2.new(1, -36, 0.5, -10)
     track.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    track.BackgroundTransparency = 0.3
     track.BorderSizePixel = 0
+    track.ZIndex = 7
     track.Parent = row
 
     local tc = Instance.new("UICorner")
@@ -333,10 +405,12 @@ local function addToggle(sec, title, desc, default, cb)
     tc.Parent = track
 
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.fromOffset(18, 18)
+    knob.Size = UDim2.fromOffset(16, 16)
     knob.Position = UDim2.fromOffset(2, 2)
     knob.BackgroundColor3 = TEXT
+    knob.BackgroundTransparency = 0.1
     knob.BorderSizePixel = 0
+    knob.ZIndex = 8
     knob.Parent = track
 
     local kc = Instance.new("UICorner")
@@ -349,7 +423,7 @@ local function addToggle(sec, title, desc, default, cb)
         state = v
         track.BackgroundColor3 = v and ACCENT or Color3.fromRGB(60, 60, 60)
         Tween:Create(knob, TweenInfo.new(0.15), {
-            Position = v and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2),
+            Position = v and UDim2.fromOffset(18, 2) or UDim2.fromOffset(2, 2),
         }):Play()
         if cb then cb(v) end
     end
@@ -358,6 +432,7 @@ local function addToggle(sec, title, desc, default, cb)
     btn.Size = UDim2.new(1, 0, 1, 0)
     btn.BackgroundTransparency = 1
     btn.Text = ""
+    btn.ZIndex = 8
     btn.Parent = row
     btn.MouseButton1Click:Connect(function() apply(not state) end)
 
@@ -366,18 +441,18 @@ end
 
 local function addButton(sec, title, cb)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 34)
+    b.Size = UDim2.new(1, 0, 0, 30)
     b.BackgroundColor3 = ACCENT
+    b.BackgroundTransparency = 0.15
     b.Text = title
     b.TextColor3 = TEXT
     b.Font = Enum.Font.GothamBold
-    b.TextSize = 13
+    b.TextSize = 12
     b.AutoButtonColor = false
+    b.ZIndex = 7
     b.Parent = sec
 
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 6)
-    c.Parent = b
+    glassify(b, 7)
 
     b.MouseButton1Click:Connect(function()
         if cb then cb() end
@@ -387,38 +462,40 @@ end
 
 local function addInput(sec, title, placeholder, default, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 50)
+    row.Size = UDim2.new(1, 0, 0, 44)
     row.BackgroundTransparency = 1
+    row.ZIndex = 6
     row.Parent = sec
 
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, 0, 0, 18)
+    lbl.Size = UDim2.new(1, 0, 0, 16)
     lbl.BackgroundTransparency = 1
     lbl.Text = title
     lbl.TextColor3 = TEXT
     lbl.Font = Enum.Font.GothamMedium
-    lbl.TextSize = 12
+    lbl.TextSize = 11
     lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 7
     lbl.Parent = row
 
     local box = Instance.new("TextBox")
-    box.Size = UDim2.new(1, 0, 0, 28)
-    box.Position = UDim2.fromOffset(0, 20)
-    box.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    box.Size = UDim2.new(1, 0, 0, 24)
+    box.Position = UDim2.fromOffset(0, 18)
+    box.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    box.BackgroundTransparency = 0.85
     box.BorderSizePixel = 0
     box.Text = default or ""
     box.PlaceholderText = placeholder or ""
     box.TextColor3 = TEXT
     box.PlaceholderColor3 = TEXT_SEC
     box.Font = Enum.Font.Gotham
-    box.TextSize = 12
+    box.TextSize = 11
     box.TextXAlignment = Enum.TextXAlignment.Left
     box.ClearTextOnFocus = false
+    box.ZIndex = 7
     box.Parent = row
 
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 6)
-    c.Parent = box
+    glassify(box, 6)
 
     local p = Instance.new("UIPadding")
     p.PaddingLeft = UDim.new(0, 8)
@@ -433,37 +510,38 @@ end
 
 local function addDropdown(sec, title, values, cb)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 50)
+    row.Size = UDim2.new(1, 0, 0, 44)
     row.BackgroundTransparency = 1
     row.ClipsDescendants = false
+    row.ZIndex = 6
     row.Parent = sec
 
     local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, 0, 0, 18)
+    lbl.Size = UDim2.new(1, 0, 0, 16)
     lbl.BackgroundTransparency = 1
     lbl.Text = title
     lbl.TextColor3 = TEXT
     lbl.Font = Enum.Font.GothamMedium
-    lbl.TextSize = 12
+    lbl.TextSize = 11
     lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 7
     lbl.Parent = row
 
     local sel = Instance.new("TextButton")
-    sel.Size = UDim2.new(1, 0, 0, 28)
-    sel.Position = UDim2.fromOffset(0, 20)
-    sel.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    sel.Size = UDim2.new(1, 0, 0, 24)
+    sel.Position = UDim2.fromOffset(0, 18)
+    sel.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    sel.BackgroundTransparency = 0.85
     sel.Text = "Select..."
     sel.TextColor3 = TEXT_SEC
     sel.Font = Enum.Font.Gotham
-    sel.TextSize = 12
+    sel.TextSize = 11
     sel.TextXAlignment = Enum.TextXAlignment.Left
     sel.AutoButtonColor = false
-    sel.ZIndex = 5
+    sel.ZIndex = 8
     sel.Parent = row
 
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 6)
-    c.Parent = sel
+    glassify(sel, 6)
 
     local p = Instance.new("UIPadding")
     p.PaddingLeft = UDim.new(0, 8)
@@ -471,17 +549,16 @@ local function addDropdown(sec, title, values, cb)
 
     local list = Instance.new("Frame")
     list.Size = UDim2.new(1, 0, 0, 0)
-    list.Position = UDim2.fromOffset(0, 50)
+    list.Position = UDim2.fromOffset(0, 44)
     list.AutomaticSize = Enum.AutomaticSize.Y
-    list.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    list.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    list.BackgroundTransparency = 0.2
     list.BorderSizePixel = 0
     list.Visible = false
-    list.ZIndex = 10
+    list.ZIndex = 12
     list.Parent = row
 
-    local lc = Instance.new("UICorner")
-    lc.CornerRadius = UDim.new(0, 6)
-    lc.Parent = list
+    glassify(list, 6)
 
     local ll = Instance.new("UIListLayout")
     ll.Padding = UDim.new(0, 2)
@@ -496,15 +573,15 @@ local function addDropdown(sec, title, values, cb)
 
     for _, v in ipairs(values) do
         local item = Instance.new("TextButton")
-        item.Size = UDim2.new(1, 0, 0, 26)
+        item.Size = UDim2.new(1, 0, 0, 24)
         item.BackgroundTransparency = 1
         item.Text = "  " .. v
         item.TextColor3 = TEXT
         item.Font = Enum.Font.Gotham
-        item.TextSize = 12
+        item.TextSize = 11
         item.TextXAlignment = Enum.TextXAlignment.Left
         item.AutoButtonColor = false
-        item.ZIndex = 11
+        item.ZIndex = 13
         item.Parent = list
 
         item.MouseButton1Click:Connect(function()
@@ -525,29 +602,32 @@ end
 
 local function addParagraph(sec, title, desc)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 40)
+    row.Size = UDim2.new(1, 0, 0, 34)
     row.BackgroundTransparency = 1
+    row.ZIndex = 6
     row.Parent = sec
 
     local t = Instance.new("TextLabel")
-    t.Size = UDim2.new(1, 0, 0, 18)
+    t.Size = UDim2.new(1, 0, 0, 16)
     t.BackgroundTransparency = 1
     t.Text = title
     t.TextColor3 = TEXT
     t.Font = Enum.Font.GothamMedium
-    t.TextSize = 12
+    t.TextSize = 11
     t.TextXAlignment = Enum.TextXAlignment.Left
+    t.ZIndex = 7
     t.Parent = row
 
     local d = Instance.new("TextLabel")
-    d.Size = UDim2.new(1, 0, 0, 18)
-    d.Position = UDim2.fromOffset(0, 18)
+    d.Size = UDim2.new(1, 0, 0, 16)
+    d.Position = UDim2.fromOffset(0, 16)
     d.BackgroundTransparency = 1
     d.Text = desc or ""
     d.TextColor3 = TEXT_SEC
     d.Font = Enum.Font.Gotham
-    d.TextSize = 11
+    d.TextSize = 10
     d.TextXAlignment = Enum.TextXAlignment.Left
+    d.ZIndex = 7
     d.Parent = row
 
     return {
@@ -563,37 +643,36 @@ local function notify(title, content, duration)
     notifyCounter = notifyCounter + 1
 
     local n = Instance.new("Frame")
-    n.Size = UDim2.fromOffset(280, 60)
-    n.Position = UDim2.new(1, -300, 1, -80 - ((notifyCounter - 1) * 70))
+    n.Size = UDim2.fromOffset(240, 54)
+    n.Position = UDim2.new(1, -260, 1, -70 - ((notifyCounter - 1) * 62))
     n.BackgroundColor3 = ELEMENT_BG
+    n.BackgroundTransparency = 0.2
     n.BorderSizePixel = 0
     n.ZIndex = 200
     n.Parent = screenGui
 
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 10)
-    c.Parent = n
+    glassify(n, 10)
 
     local t = Instance.new("TextLabel")
-    t.Size = UDim2.new(1, -20, 0, 20)
-    t.Position = UDim2.fromOffset(10, 8)
+    t.Size = UDim2.new(1, -16, 0, 16)
+    t.Position = UDim2.fromOffset(8, 6)
     t.BackgroundTransparency = 1
     t.Text = title
     t.TextColor3 = TEXT
     t.Font = Enum.Font.GothamBold
-    t.TextSize = 13
+    t.TextSize = 12
     t.TextXAlignment = Enum.TextXAlignment.Left
     t.ZIndex = 201
     t.Parent = n
 
     local d = Instance.new("TextLabel")
-    d.Size = UDim2.new(1, -20, 0, 24)
-    d.Position = UDim2.fromOffset(10, 30)
+    d.Size = UDim2.new(1, -16, 0, 22)
+    d.Position = UDim2.fromOffset(8, 26)
     d.BackgroundTransparency = 1
     d.Text = content
     d.TextColor3 = TEXT_SEC
     d.Font = Enum.Font.Gotham
-    d.TextSize = 11
+    d.TextSize = 10
     d.TextWrapped = true
     d.TextXAlignment = Enum.TextXAlignment.Left
     d.ZIndex = 201
@@ -609,7 +688,7 @@ local function notify(title, content, duration)
     end)
 end
 
--- ===================== BUILD DEMO TABS =====================
+-- ===================== DEMO TABS =====================
 local Page1 = addTab("Demo 1")
 local Page2 = addTab("Demo 2")
 local Page3 = addTab("Demo 3")
@@ -644,4 +723,4 @@ addButton(sec3, "Close UI", function()
 end)
 
 -- ===================== START =====================
-notify("Tempest Hub", "UI loaded · drag the title bar", 5)
+notify("Tempest Hub", "Liquid glass · drag title bar", 5)

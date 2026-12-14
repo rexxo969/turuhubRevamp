@@ -1,5 +1,5 @@
 -- Lua | macos_ui_test.lua | Delta Executor
--- Single-window macOS-style UI, liquid glass, logo in header of Demo 1, minimize fixed.
+-- Single-window macOS-style UI, liquid glass, logo in section header, minimize fixed.
 
 repeat wait() until game:IsLoaded()
 
@@ -98,7 +98,7 @@ local function glassify(frame, cornerRadius, baseColor, tintAlpha, glossOpacity)
     return c
 end
 
--- ===================== FLOATING LOGO BUTTON (SQUARE) =====================
+-- ===================== FLOATING LOGO BUTTON =====================
 local LOGO_SIZE = 64
 
 local logoButton = Instance.new("TextButton")
@@ -272,7 +272,6 @@ local function makeLight(x, color, onClick)
     return c
 end
 
--- FORWARD DECLARE
 local sidebar, content
 
 local function hideToLogo()
@@ -333,7 +332,6 @@ titleText.TextXAlignment = Enum.TextXAlignment.Center
 titleText.ZIndex = 4
 titleText.Parent = titleBar
 
--- drag window
 do
     local dragging, dragStart, startPos
     titleBar.InputBegan:Connect(function(input)
@@ -454,8 +452,8 @@ local function addTab(name)
     return page
 end
 
--- ===================== WIDGET BUILDERS =====================
-local function addSection(page, title)
+-- ===================== SECTION WITH LOGO HEADER =====================
+local function addSection(page, title, logoId)
     local sec = Instance.new("Frame")
     sec.Size = UDim2.new(1, 0, 0, 0)
     sec.AutomaticSize = Enum.AutomaticSize.Y
@@ -475,45 +473,47 @@ local function addSection(page, title)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = sec
 
+    -- header row: logo + title
     if title then
+        local header = Instance.new("Frame")
+        header.Name = "SectionHeader"
+        header.Size = UDim2.new(1, 0, 0, 22)
+        header.BackgroundTransparency = 1
+        header.LayoutOrder = -1
+        header.ZIndex = 6
+        header.Parent = sec
+
+        local xOffset = 0
+        if logoId then
+            local img = Instance.new("ImageLabel")
+            img.Size = UDim2.fromOffset(20, 20)
+            img.Position = UDim2.fromOffset(0, 1)
+            img.BackgroundTransparency = 1
+            img.Image = logoId
+            img.ScaleType = Enum.ScaleType.Fit
+            img.ZIndex = 7
+            img.Parent = header
+            xOffset = 26
+        end
+
         local t = Instance.new("TextLabel")
-        t.Size = UDim2.new(1, 0, 0, 14)
+        t.Size = UDim2.new(1, -xOffset, 1, 0)
+        t.Position = UDim2.fromOffset(xOffset, 0)
         t.BackgroundTransparency = 1
         t.Text = title
         t.TextColor3 = TEXT_SEC
         t.Font = Enum.Font.GothamBold
         t.TextSize = 9
         t.TextXAlignment = Enum.TextXAlignment.Left
-        t.LayoutOrder = -1
-        t.ZIndex = 6
-        t.Parent = sec
+        t.TextYAlignment = Enum.TextYAlignment.Center
+        t.ZIndex = 7
+        t.Parent = header
     end
 
     return sec
 end
 
--- LOGO BANNER: kotak glass di atas section
-local function addLogoBanner(parent, size)
-    size = size or 72
-    local banner = Instance.new("Frame")
-    banner.Name = "LogoBanner"
-    banner.Size = UDim2.new(1, 0, 0, size + 16)
-    banner.ZIndex = 5
-    banner.Parent = parent
-    glassify(banner, 10, Color3.fromRGB(72, 72, 72), 0.3, 0.85)
-
-    local img = Instance.new("ImageLabel")
-    img.Size = UDim2.fromOffset(size, size)
-    img.Position = UDim2.new(0.5, -size/2, 0.5, -size/2)
-    img.BackgroundTransparency = 1
-    img.Image = LOGO_IMAGE_ID
-    img.ScaleType = Enum.ScaleType.Fit
-    img.ZIndex = 7
-    img.Parent = banner
-
-    return banner, img
-end
-
+-- ===================== WIDGET BUILDERS =====================
 local function addToggle(sec, title, desc, default, cb)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, 0, 0, 32)
@@ -868,10 +868,8 @@ local Page1 = addTab("Demo 1")
 local Page2 = addTab("Demo 2")
 local Page3 = addTab("Demo 3")
 
--- LOGO BANNER di atas section Demo 1
-addLogoBanner(Page1, 72)
-
-local sec1 = addSection(Page1, "Basic Widgets")
+-- Demo 1: section dengan logo di header
+local sec1 = addSection(Page1, "Basic Widgets", LOGO_IMAGE_ID)
 addToggle(sec1, "Toggle Example", "Click to flip", false, function(v)
     print("[Demo] Toggle:", v)
 end)

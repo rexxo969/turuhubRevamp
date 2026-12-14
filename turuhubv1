@@ -1,5 +1,5 @@
 -- Lua | macos_ui_test.lua | Delta Executor
--- Single-window macOS-style UI, liquid glass, logo in title bar + popup, minimize fixed.
+-- Single-window macOS-style UI, liquid glass, logo in header of Demo 1, minimize fixed.
 
 repeat wait() until game:IsLoaded()
 
@@ -19,7 +19,7 @@ local GREEN      = Color3.fromHex("#27c93f")
 
 local W, H = 460, 340
 local MAX_W, MAX_H = 580, 400
-local LOGO_IMAGE_ID = "rbxassetid://111319376217187"
+local LOGO_IMAGE_ID = "rbxassetid://94621572123989"
 
 -- ===================== SCREEN GUI =====================
 local screenGui = Instance.new("ScreenGui")
@@ -321,27 +321,15 @@ makeLight(0,                          RED,    hideToLogo)
 makeLight(LIGHT_SIZE + LIGHT_GAP,     YELLOW, minimizeUI)
 makeLight((LIGHT_SIZE + LIGHT_GAP)*2, GREEN,  maximizeUI)
 
--- logo kecil di title bar (kiri judul)
-local TITLE_LOGO_SIZE = 18
-local titleLogo = Instance.new("ImageLabel")
-titleLogo.Name = "TitleLogo"
-titleLogo.Size = UDim2.fromOffset(TITLE_LOGO_SIZE, TITLE_LOGO_SIZE)
-titleLogo.Position = UDim2.fromOffset(96, (32 - TITLE_LOGO_SIZE) / 2)
-titleLogo.BackgroundTransparency = 1
-titleLogo.Image = LOGO_IMAGE_ID
-titleLogo.ScaleType = Enum.ScaleType.Fit
-titleLogo.ZIndex = 4
-titleLogo.Parent = titleBar
-
 local titleText = Instance.new("TextLabel")
-titleText.Size = UDim2.new(1, -140, 1, 0)
-titleText.Position = UDim2.fromOffset(120, 0)
+titleText.Size = UDim2.new(1, -110, 1, 0)
+titleText.Position = UDim2.fromOffset(82, 0)
 titleText.BackgroundTransparency = 1
 titleText.Text = "Tempest Hub"
 titleText.TextColor3 = TEXT
 titleText.Font = Enum.Font.GothamBold
 titleText.TextSize = 12
-titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.TextXAlignment = Enum.TextXAlignment.Center
 titleText.ZIndex = 4
 titleText.Parent = titleBar
 
@@ -502,6 +490,28 @@ local function addSection(page, title)
     end
 
     return sec
+end
+
+-- LOGO BANNER: kotak glass di atas section
+local function addLogoBanner(parent, size)
+    size = size or 72
+    local banner = Instance.new("Frame")
+    banner.Name = "LogoBanner"
+    banner.Size = UDim2.new(1, 0, 0, size + 16)
+    banner.ZIndex = 5
+    banner.Parent = parent
+    glassify(banner, 10, Color3.fromRGB(72, 72, 72), 0.3, 0.85)
+
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.fromOffset(size, size)
+    img.Position = UDim2.new(0.5, -size/2, 0.5, -size/2)
+    img.BackgroundTransparency = 1
+    img.Image = LOGO_IMAGE_ID
+    img.ScaleType = Enum.ScaleType.Fit
+    img.ZIndex = 7
+    img.Parent = banner
+
+    return banner, img
 end
 
 local function addToggle(sec, title, desc, default, cb)
@@ -857,6 +867,9 @@ end
 local Page1 = addTab("Demo 1")
 local Page2 = addTab("Demo 2")
 local Page3 = addTab("Demo 3")
+
+-- LOGO BANNER di atas section Demo 1
+addLogoBanner(Page1, 72)
 
 local sec1 = addSection(Page1, "Basic Widgets")
 addToggle(sec1, "Toggle Example", "Click to flip", false, function(v)

@@ -1,5 +1,5 @@
 -- Lua | macos_ui_test.lua | Delta Executor
--- Single-window macOS-style UI, liquid glass, image logo, blur tied to window state.
+-- Single-window macOS-style UI, liquid glass, image logo, square popup, bigger traffic lights.
 
 repeat wait() until game:IsLoaded()
 
@@ -98,11 +98,13 @@ local function glassify(frame, cornerRadius, baseColor, tintAlpha, glossOpacity)
     return c
 end
 
--- ===================== FLOATING LOGO BUTTON =====================
+-- ===================== FLOATING LOGO BUTTON (SQUARE) =====================
+local LOGO_SIZE = 64
+
 local logoButton = Instance.new("TextButton")
 logoButton.Name = "FloatingLogo"
-logoButton.Size = UDim2.fromOffset(56, 56)
-logoButton.Position = UDim2.new(0, 20, 0.5, -28)
+logoButton.Size = UDim2.fromOffset(LOGO_SIZE, LOGO_SIZE)
+logoButton.Position = UDim2.new(0, 20, 0.5, -LOGO_SIZE/2)
 logoButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 logoButton.BackgroundTransparency = 1
 logoButton.Text = ""
@@ -113,23 +115,37 @@ logoButton.Parent = screenGui
 
 local logoBg = Instance.new("Frame")
 logoBg.Size = UDim2.fromScale(1, 1)
-logoBg.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-logoBg.BackgroundTransparency = 0.2
-logoBg.BorderSizePixel = 0
 logoBg.ZIndex = 300
 logoBg.Parent = logoButton
-glassify(logoBg, 28, Color3.fromRGB(60, 60, 60), 0.25, 0.85)
+glassify(logoBg, 10, Color3.fromRGB(255, 255, 255), 0.85, 0.75)
+
+local logoTint = Instance.new("Frame")
+logoTint.Size = UDim2.fromScale(1, 1)
+logoTint.BackgroundColor3 = ACCENT
+logoTint.BackgroundTransparency = 0.85
+logoTint.BorderSizePixel = 0
+logoTint.ZIndex = 301
+logoTint.Parent = logoButton
+local ltCorner = Instance.new("UICorner")
+ltCorner.CornerRadius = UDim.new(0, 10)
+ltCorner.Parent = logoTint
 
 local logoImg = Instance.new("ImageLabel")
-logoImg.Size = UDim2.fromScale(0.7, 0.7)
-logoImg.Position = UDim2.fromScale(0.15, 0.15)
+logoImg.Size = UDim2.fromScale(0.78, 0.78)
+logoImg.Position = UDim2.fromScale(0.11, 0.11)
 logoImg.BackgroundTransparency = 1
 logoImg.Image = LOGO_IMAGE_ID
 logoImg.ScaleType = Enum.ScaleType.Fit
 logoImg.ZIndex = 302
 logoImg.Parent = logoButton
 
--- drag logo
+logoButton.MouseEnter:Connect(function()
+    Tween:Create(logoTint, TweenInfo.new(0.15), {BackgroundTransparency = 0.65}):Play()
+end)
+logoButton.MouseLeave:Connect(function()
+    Tween:Create(logoTint, TweenInfo.new(0.15), {BackgroundTransparency = 0.85}):Play()
+end)
+
 do
     local dragging, dragStart, startPos
     logoButton.InputBegan:Connect(function(input)
@@ -222,16 +238,19 @@ titleBar.BackgroundTransparency = 1
 titleBar.ZIndex = 3
 titleBar.Parent = root
 
+-- TRAFFIC LIGHT: lebih besar (14px), jarak 20px
+local LIGHT_SIZE = 14
+local LIGHT_GAP  = 20
 local lightHolder = Instance.new("Frame")
-lightHolder.Size = UDim2.fromOffset(50, 11)
-lightHolder.Position = UDim2.fromOffset(12, 10)
+lightHolder.Size = UDim2.fromOffset(LIGHT_SIZE * 3 + LIGHT_GAP * 2, LIGHT_SIZE)
+lightHolder.Position = UDim2.fromOffset(14, (32 - LIGHT_SIZE) / 2)
 lightHolder.BackgroundTransparency = 1
 lightHolder.ZIndex = 4
 lightHolder.Parent = titleBar
 
 local function makeLight(x, color, onClick)
     local c = Instance.new("TextButton")
-    c.Size = UDim2.fromOffset(10, 10)
+    c.Size = UDim2.fromOffset(LIGHT_SIZE, LIGHT_SIZE)
     c.Position = UDim2.fromOffset(x, 0)
     c.BackgroundColor3 = color
     c.BorderSizePixel = 0
@@ -254,34 +273,27 @@ local function makeLight(x, color, onClick)
     return c
 end
 
--- RED: hide window, show logo, disable blur
 local function hideToLogo()
     root.Visible = false
     logoButton.Visible = true
     setBlur(false)
 end
 
--- show window from logo, re-enable blur
 logoButton.MouseButton1Click:Connect(function()
     logoButton.Visible = false
     root.Visible = true
     setBlur(true)
 end)
 
--- YELLOW: minimize — hanya title bar kelihatan, konten disembunyikan
 local minimized = false
 local function minimizeUI()
     minimized = not minimized
     if minimized then
-        -- sembunyikan sidebar & content
         sidebar.Visible = false
         content.Visible = false
-        -- kecilkan window ke title bar
         Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, 32)}):Play()
     else
-        -- balikin ukuran
         Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, H)}):Play()
-        -- tampilkan lagi setelah animasi
         task.delay(0.2, function()
             sidebar.Visible = true
             content.Visible = true
@@ -303,13 +315,13 @@ local function maximizeUI()
     end
 end
 
-makeLight(0,  RED,    hideToLogo)
-makeLight(16, YELLOW, minimizeUI)
-makeLight(32, GREEN,  maximizeUI)
+makeLight(0,                          RED,    hideToLogo)
+makeLight(LIGHT_SIZE + LIGHT_GAP,     YELLOW, minimizeUI)
+makeLight((LIGHT_SIZE + LIGHT_GAP)*2, GREEN,  maximizeUI)
 
 local titleText = Instance.new("TextLabel")
-titleText.Size = UDim2.new(1, -100, 1, 0)
-titleText.Position = UDim2.fromOffset(74, 0)
+titleText.Size = UDim2.new(1, -110, 1, 0)
+titleText.Position = UDim2.fromOffset(82, 0)
 titleText.BackgroundTransparency = 1
 titleText.Text = "Tempest Hub"
 titleText.TextColor3 = TEXT

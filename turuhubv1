@@ -1,5 +1,5 @@
 -- Lua | macos_ui_test.lua | Delta Executor
--- Single-window macOS-style UI, liquid glass, red light → hide + logo popup.
+-- Single-window macOS-style UI, liquid glass, image logo, blur tied to window state.
 
 repeat wait() until game:IsLoaded()
 
@@ -19,7 +19,7 @@ local GREEN      = Color3.fromHex("#27c93f")
 
 local W, H = 460, 340
 local MAX_W, MAX_H = 580, 400
-local LOGO_ASSET = "rbxassetid://115606340198714"
+local LOGO_IMAGE_ID = "rbxassetid://120219979801045"
 
 -- ===================== SCREEN GUI =====================
 local screenGui = Instance.new("ScreenGui")
@@ -29,12 +29,20 @@ screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
 if not screenGui.Parent then screenGui.Parent = LP:FindFirstChild("PlayerGui") end
 
+-- ===================== BLUR CONTROL =====================
+local blurEffect
 pcall(function()
     local cam = workspace.CurrentCamera
-    local blur = cam:FindFirstChild("MacTestBlur") or Instance.new("BlurEffect", cam)
-    blur.Name = "MacTestBlur"
-    blur.Size = 16
+    blurEffect = cam:FindFirstChild("MacTestBlur") or Instance.new("BlurEffect", cam)
+    blurEffect.Name = "MacTestBlur"
+    blurEffect.Size = 16
 end)
+
+local function setBlur(on)
+    if blurEffect then
+        blurEffect.Size = on and 16 or 0
+    end
+end
 
 -- ===================== GLASS HELPER =====================
 local function glassify(frame, cornerRadius, baseColor, tintAlpha, glossOpacity)
@@ -103,7 +111,6 @@ logoButton.Visible = false
 logoButton.ZIndex = 300
 logoButton.Parent = screenGui
 
--- glass circle background
 local logoBg = Instance.new("Frame")
 logoBg.Size = UDim2.fromScale(1, 1)
 logoBg.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
@@ -113,17 +120,16 @@ logoBg.ZIndex = 300
 logoBg.Parent = logoButton
 glassify(logoBg, 28, Color3.fromRGB(60, 60, 60), 0.25, 0.85)
 
--- logo image
 local logoImg = Instance.new("ImageLabel")
 logoImg.Size = UDim2.fromScale(0.7, 0.7)
 logoImg.Position = UDim2.fromScale(0.15, 0.15)
 logoImg.BackgroundTransparency = 1
-logoImg.Image = LOGO_ASSET
+logoImg.Image = LOGO_IMAGE_ID
 logoImg.ScaleType = Enum.ScaleType.Fit
 logoImg.ZIndex = 302
 logoImg.Parent = logoButton
 
--- drag for logo button
+-- drag logo
 do
     local dragging, dragStart, startPos
     logoButton.InputBegan:Connect(function(input)
@@ -248,24 +254,38 @@ local function makeLight(x, color, onClick)
     return c
 end
 
--- RED: hide window, show logo
+-- RED: hide window, show logo, disable blur
 local function hideToLogo()
     root.Visible = false
     logoButton.Visible = true
+    setBlur(false)
 end
 
--- show window from logo
+-- show window from logo, re-enable blur
 logoButton.MouseButton1Click:Connect(function()
-    -- jangan trigger kalau user baru aja drag
     logoButton.Visible = false
     root.Visible = true
+    setBlur(true)
 end)
 
+-- YELLOW: minimize — hanya title bar kelihatan, konten disembunyikan
+local minimized = false
 local function minimizeUI()
-    if root.Size.Y.Offset == 32 then
-        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, H)}):Play()
-    else
+    minimized = not minimized
+    if minimized then
+        -- sembunyikan sidebar & content
+        sidebar.Visible = false
+        content.Visible = false
+        -- kecilkan window ke title bar
         Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, 32)}):Play()
+    else
+        -- balikin ukuran
+        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, H)}):Play()
+        -- tampilkan lagi setelah animasi
+        task.delay(0.2, function()
+            sidebar.Visible = true
+            content.Visible = true
+        end)
     end
 end
 
@@ -839,7 +859,9 @@ addButton(sec3, "Show Notification", function()
 end)
 addButton(sec3, "Close UI", function()
     screenGui:Destroy()
+    setBlur(false)
 end)
 
 -- ===================== START =====================
-notify("Tempest Hub", "Liquid glass · red light = logo", 5)
+setBlur(true)
+notify("Tempest Hub", "Liquid glass · red = logo · yellow = minimize", 5)

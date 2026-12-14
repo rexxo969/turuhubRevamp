@@ -1,5 +1,5 @@
 -- Lua | macos_ui_test.lua | Delta Executor
--- Single-window macOS-style UI, liquid glass, image logo, square popup, bigger traffic lights.
+-- Single-window macOS-style UI, liquid glass, image logo, square popup, bigger traffic lights, minimize fixed.
 
 repeat wait() until game:IsLoaded()
 
@@ -238,7 +238,6 @@ titleBar.BackgroundTransparency = 1
 titleBar.ZIndex = 3
 titleBar.Parent = root
 
--- TRAFFIC LIGHT: lebih besar (14px), jarak 20px
 local LIGHT_SIZE = 14
 local LIGHT_GAP  = 20
 local lightHolder = Instance.new("Frame")
@@ -273,6 +272,9 @@ local function makeLight(x, color, onClick)
     return c
 end
 
+-- FORWARD DECLARE sidebar & content — fix minimize
+local sidebar, content
+
 local function hideToLogo()
     root.Visible = false
     logoButton.Visible = true
@@ -289,14 +291,14 @@ local minimized = false
 local function minimizeUI()
     minimized = not minimized
     if minimized then
-        sidebar.Visible = false
-        content.Visible = false
+        if sidebar then sidebar.Visible = false end
+        if content then content.Visible = false end
         Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, 32)}):Play()
     else
         Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, H)}):Play()
         task.delay(0.2, function()
-            sidebar.Visible = true
-            content.Visible = true
+            if sidebar then sidebar.Visible = true end
+            if content then content.Visible = true end
         end)
     end
 end
@@ -361,7 +363,7 @@ do
 end
 
 -- ===================== SIDEBAR =====================
-local sidebar = Instance.new("Frame")
+sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 130, 1, -42)
 sidebar.Position = UDim2.fromOffset(8, 36)
 sidebar.ZIndex = 3
@@ -380,7 +382,7 @@ sidebarPad.PaddingRight = UDim.new(0, 6)
 sidebarPad.Parent = sidebar
 
 -- ===================== CONTENT =====================
-local content = Instance.new("Frame")
+content = Instance.new("Frame")
 content.Size = UDim2.new(1, -150, 1, -42)
 content.Position = UDim2.fromOffset(144, 36)
 content.BackgroundTransparency = 1

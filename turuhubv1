@@ -1,151 +1,14 @@
--- Lua | auroralys.lua | Delta Executor
--- Auroralys — macOS liquid glass UI + Tempest Hub logic (AntiBan, AutoFarm, Box, Dealership, Webhook, Race)
+-- Lua | auroralys_ui_test.lua | Delta Executor
+-- Auroralys UI — pill section test, no features.
 
 repeat wait() until game:IsLoaded()
 
--- ===================== SERVICES =====================
-local Workspace        = game:GetService("Workspace")
-local Players          = game:GetService("Players")
-local LP               = Players.LocalPlayer
-local VIM              = game:GetService("VirtualInputManager")
-local TweenService     = game:GetService("TweenService")
-local UIS              = game:GetService("UserInputService")
-local HttpService      = game:GetService("HttpService")
-local RunS             = game:GetService("RunService")
-local TeleportService  = game:GetService("TeleportService")
+local Players = game:GetService("Players")
+local UIS     = game:GetService("UserInputService")
+local Tween   = game:GetService("TweenService")
+local LP      = Players.LocalPlayer
 
--- ===================== ANTI-BAN MODULE =====================
-local AntiBan = {}
-AntiBan.__index = AntiBan
-local call_log = {}
-local BUDGET = {
-    default   = { n = 8, w = 10 },
-    Job       = { n = 4, w = 15 },
-    Box       = { n = 3, w = 30 },
-    JanjiJiwa = { n = 6, w = 10 },
-    Prompt    = { n = 6, w = 10 },
-}
-local function _now() return tick() end
-
-function AntiBan:allow(name)
-    local b = BUDGET[name] or BUDGET.default
-    local log = call_log[name] or {}
-    local cutoff = _now() - b.w
-    local kept = {}
-    for _, t in ipairs(log) do if t > cutoff then table.insert(kept, t) end end
-    call_log[name] = kept
-    if #kept >= b.n then return false end
-    table.insert(kept, _now())
-    return true
-end
-
-function AntiBan:jitter(base, spread)
-    base = base or 0.5; spread = spread or base * 0.6
-    wait(base + math.random() * spread)
-end
-
-function AntiBan:fireServer(remote, name, ...)
-    if not remote then return false end
-    if not self:allow(name) then warn("[AntiBan] rate-limited: " .. tostring(name)); return false end
-    self:jitter(0.05, 0.15)
-    pcall(function() remote:FireServer(...) end)
-    return true
-end
-
-function AntiBan:firePrompt(prompt, reps)
-    if not prompt then return false end
-    reps = math.min(reps or 1, 2)
-    for _ = 1, reps do
-        if not self:allow("Prompt") then return false end
-        self:jitter(0.15, 0.35)
-        pcall(function() fireproximityprompt(prompt) end)
-    end
-    return true
-end
-
-function AntiBan:jitterCFrame(cframe, radius)
-    radius = radius or 2.5
-    local jx = (math.random() - 0.5) * 2 * radius
-    local jy = (math.random() - 0.5) * 1.0
-    local jz = (math.random() - 0.5) * 2 * radius
-    return cframe + Vector3.new(jx, jy, jz)
-end
-
-function AntiBan:safeTeleport(part, targetCFrame, steps)
-    if not part then return end
-    steps = steps or 4
-    local start = part.CFrame
-    for i = 1, steps do
-        local alpha = i / steps
-        local pos = start.Position:Lerp(targetCFrame.Position, alpha)
-        part.CFrame = CFrame.new(pos, targetCFrame.LookVector)
-        wait(0.06 + math.random() * 0.04)
-    end
-end
-
-getgenv().AntiBan = AntiBan
-
--- ===================== SESSION STATE =====================
-local farm_session = { active=false, started_at=0, start_cash=0, start_earn=0, last_cash=0, last_earn=0 }
-
-local function parseRP(t) if type(t)~="string" then return 0 end return tonumber(t:gsub("[^%d]","")) or 0 end
-
-local function readCash()
-    local g = LP:FindFirstChild("PlayerGui")
-    if not g or not g:FindFirstChild("Main") then return 0 end
-    local l = g.Main.Container.Hub.CashFrame.Frame.TextLabel
-    return parseRP(l and l.Text or "0")
-end
-
-local function readEarnings()
-    local g = LP:FindFirstChild("PlayerGui")
-    if not g or not g:FindFirstChild("PhoneUI") then return 0 end
-    local l = g.PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value
-    return parseRP(l and l.Text or "0")
-end
-
-local function formatDuration(s)
-    s = math.floor(s or 0)
-    local h = math.floor(s/3600); local m = math.floor((s%3600)/60); local sec = s%60
-    if h>0 then return string.format("%dh %dm %ds",h,m,sec) end
-    if m>0 then return string.format("%dm %ds",m,sec) end
-    return string.format("%ds",sec)
-end
-
-local function formatNumber(n)
-    n = tonumber(n) or 0
-    local s = tostring(math.floor(n))
-    local out = s:reverse():gsub("(%d%d%d)","%1,"):reverse()
-    return out:gsub("^,","")
-end
-
--- ===================== HTTP (Delta-safe) =====================
-local function httpPost(url, body)
-    if syn and syn.request then
-        local ok = pcall(function()
-            syn.request({ Url=url, Method="POST", Body=body, Headers={["Content-Type"]="application/json"} })
-        end)
-        if ok then return true end
-    end
-    if request then
-        local ok = pcall(function()
-            request({ Url=url, Method="POST", Body=body, Headers={["Content-Type"]="application/json"} })
-        end)
-        if ok then return true end
-    end
-    if http_request then
-        local ok = pcall(function()
-            http_request({ Url=url, Method="POST", Body=body, Headers={["Content-Type"]="application/json"} })
-        end)
-        if ok then return true end
-    end
-    local ok, err = pcall(function()
-        HttpService:PostAsync(url, body, Enum.HttpContentType.ApplicationJson)
-    end)
-    return ok, err
-end
-
--- ===================== PALETTE + APP =====================
+-- ===================== PALETTE =====================
 local ACCENT     = Color3.fromHex("#007aff")
 local GLASS_BG   = Color3.fromRGB(42, 42, 42)
 local TEXT       = Color3.fromHex("#ffffff")
@@ -154,31 +17,10 @@ local RED        = Color3.fromHex("#ff5f56")
 local YELLOW     = Color3.fromHex("#ffbd2e")
 local GREEN      = Color3.fromHex("#27c93f")
 
-local W, H = 460, 340
-local MAX_W, MAX_H = 580, 400
+local W, H = 500, 380
+local MAX_W, MAX_H = 620, 440
 local LOGO_IMAGE_ID = "rbxassetid://94621572123989"
 local APP_NAME      = "Auroralys"
-
--- ===================== SCREEN GUI =====================
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "AuroralysUI"
-screenGui.ResetOnSpawn = false
-screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
-if not screenGui.Parent then screenGui.Parent = LP:FindFirstChild("PlayerGui") end
-
--- ===================== BLUR =====================
-local blurEffect
-pcall(function()
-    local cam = workspace.CurrentCamera
-    blurEffect = cam:FindFirstChild("AuroralysBlur") or Instance.new("BlurEffect", cam)
-    blurEffect.Name = "AuroralysBlur"
-    blurEffect.Size = 16
-end)
-
-local function setBlur(on)
-    if blurEffect then blurEffect.Size = on and 16 or 0 end
-end
 
 -- ===================== GLASS HELPER =====================
 local function glassify(frame, cornerRadius, baseColor, tintAlpha, glossOpacity)
@@ -234,9 +76,29 @@ local function glassify(frame, cornerRadius, baseColor, tintAlpha, glossOpacity)
     return c
 end
 
--- ===================== FLOATING LOGO BUTTON =====================
-local LOGO_SIZE = 64
+-- ===================== SCREEN GUI =====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AuroralysTest"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
+if not screenGui.Parent then screenGui.Parent = LP:FindFirstChild("PlayerGui") end
 
+-- ===================== BLUR =====================
+local blurEffect
+pcall(function()
+    local cam = workspace.CurrentCamera
+    blurEffect = cam:FindFirstChild("AuroralysBlur") or Instance.new("BlurEffect", cam)
+    blurEffect.Name = "AuroralysBlur"
+    blurEffect.Size = 16
+end)
+
+local function setBlur(on)
+    if blurEffect then blurEffect.Size = on and 16 or 0 end
+end
+
+-- ===================== FLOATING LOGO =====================
+local LOGO_SIZE = 64
 local logoButton = Instance.new("TextButton")
 logoButton.Name = "FloatingLogo"
 logoButton.Size = UDim2.fromOffset(LOGO_SIZE, LOGO_SIZE)
@@ -255,17 +117,6 @@ logoBg.ZIndex = 300
 logoBg.Parent = logoButton
 glassify(logoBg, 10, Color3.fromRGB(255, 255, 255), 0.85, 0.75)
 
-local logoTint = Instance.new("Frame")
-logoTint.Size = UDim2.fromScale(1, 1)
-logoTint.BackgroundColor3 = ACCENT
-logoTint.BackgroundTransparency = 0.85
-logoTint.BorderSizePixel = 0
-logoTint.ZIndex = 301
-logoTint.Parent = logoButton
-local ltCorner = Instance.new("UICorner")
-ltCorner.CornerRadius = UDim.new(0, 10)
-ltCorner.Parent = logoTint
-
 local logoImg = Instance.new("ImageLabel")
 logoImg.Size = UDim2.fromScale(0.78, 0.78)
 logoImg.Position = UDim2.fromScale(0.11, 0.11)
@@ -274,41 +125,6 @@ logoImg.Image = LOGO_IMAGE_ID
 logoImg.ScaleType = Enum.ScaleType.Fit
 logoImg.ZIndex = 302
 logoImg.Parent = logoButton
-
-logoButton.MouseEnter:Connect(function()
-    TweenService:Create(logoTint, TweenInfo.new(0.15), {BackgroundTransparency = 0.65}):Play()
-end)
-logoButton.MouseLeave:Connect(function()
-    TweenService:Create(logoTint, TweenInfo.new(0.15), {BackgroundTransparency = 0.85}):Play()
-end)
-
-do
-    local dragging, dragStart, startPos
-    logoButton.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = logoButton.Position
-        end
-    end)
-    UIS.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - dragStart
-            logoButton.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y
-            )
-        end
-    end)
-    UIS.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-end
 
 -- ===================== ROOT WINDOW =====================
 local root = Instance.new("Frame")
@@ -408,7 +224,8 @@ local function makeLight(x, color, onClick)
     return c
 end
 
-local sidebar, content
+local sidebar, panel
+local minimized = false
 
 local function hideToLogo()
     root.Visible = false
@@ -416,41 +233,40 @@ local function hideToLogo()
     setBlur(false)
 end
 
-logoButton.MouseButton1Click:Connect(function()
-    logoButton.Visible = false
-    root.Visible = true
-    setBlur(true)
-end)
-
-local minimized = false
 local function minimizeUI()
     minimized = not minimized
     if minimized then
         if sidebar then sidebar.Visible = false end
-        if content then content.Visible = false end
-        TweenService:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, 32)}):Play()
+        if panel then panel.Visible = false end
+        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, 32)}):Play()
     else
-        TweenService:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, H)}):Play()
+        Tween:Create(root, TweenInfo.new(0.2), {Size = UDim2.fromOffset(W, H)}):Play()
         task.delay(0.2, function()
             if sidebar then sidebar.Visible = true end
-            if content then content.Visible = true end
+            if panel then panel.Visible = true end
         end)
     end
 end
 
 local function maximizeUI()
     if root.Size.X.Offset == W then
-        TweenService:Create(root, TweenInfo.new(0.2), {
+        Tween:Create(root, TweenInfo.new(0.2), {
             Size = UDim2.fromOffset(MAX_W, MAX_H),
             Position = UDim2.new(0.5, -MAX_W/2, 0.5, -MAX_H/2),
         }):Play()
     else
-        TweenService:Create(root, TweenInfo.new(0.2), {
+        Tween:Create(root, TweenInfo.new(0.2), {
             Size = UDim2.fromOffset(W, H),
             Position = UDim2.new(0.5, -W/2, 0.5, -H/2),
         }):Play()
     end
 end
+
+logoButton.MouseButton1Click:Connect(function()
+    logoButton.Visible = false
+    root.Visible = true
+    setBlur(true)
+end)
 
 makeLight(0,                          RED,    hideToLogo)
 makeLight(LIGHT_SIZE + LIGHT_GAP,     YELLOW, minimizeUI)
@@ -468,6 +284,7 @@ titleText.TextXAlignment = Enum.TextXAlignment.Center
 titleText.ZIndex = 4
 titleText.Parent = titleBar
 
+-- drag
 do
     local dragging, dragStart, startPos
     titleBar.InputBegan:Connect(function(input)
@@ -496,165 +313,217 @@ do
     end)
 end
 
--- ===================== SIDEBAR =====================
+-- ===================== SIDEBAR (pill list) =====================
+local SIDEBAR_W = 150
 sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 130, 1, -42)
+sidebar.Size = UDim2.new(0, SIDEBAR_W, 1, -42)
 sidebar.Position = UDim2.fromOffset(8, 36)
+sidebar.BackgroundTransparency = 1
 sidebar.ZIndex = 3
 sidebar.Parent = root
-glassify(sidebar, 10, Color3.fromRGB(58, 58, 58), 0.35, 0.88)
 
 local sidebarLayout = Instance.new("UIListLayout")
-sidebarLayout.Padding = UDim.new(0, 3)
+sidebarLayout.Padding = UDim.new(0, 6)
 sidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
 sidebarLayout.Parent = sidebar
 
-local sidebarPad = Instance.new("UIPadding")
-sidebarPad.PaddingTop = UDim.new(0, 6)
-sidebarPad.PaddingLeft = UDim.new(0, 6)
-sidebarPad.PaddingRight = UDim.new(0, 6)
-sidebarPad.Parent = sidebar
+-- ===================== PANEL (konten) =====================
+panel = Instance.new("Frame")
+panel.Size = UDim2.new(1, -SIDEBAR_W - 24, 1, -42)
+panel.Position = UDim2.fromOffset(SIDEBAR_W + 16, 36)
+panel.BackgroundTransparency = 1
+panel.ZIndex = 3
+panel.Parent = root
 
--- ===================== CONTENT =====================
-content = Instance.new("Frame")
-content.Size = UDim2.new(1, -150, 1, -42)
-content.Position = UDim2.fromOffset(144, 36)
-content.BackgroundTransparency = 1
-content.ZIndex = 3
-content.Parent = root
+local panelHeader = Instance.new("TextLabel")
+panelHeader.Size = UDim2.new(1, 0, 0, 22)
+panelHeader.Position = UDim2.fromOffset(0, 0)
+panelHeader.BackgroundTransparency = 1
+panelHeader.Text = ""
+panelHeader.TextColor3 = TEXT
+panelHeader.Font = Enum.Font.GothamBold
+panelHeader.TextSize = 14
+panelHeader.TextXAlignment = Enum.TextXAlignment.Left
+panelHeader.ZIndex = 4
+panelHeader.Visible = false
+panelHeader.Parent = panel
 
--- ===================== TABS =====================
-local tabs = {}
-local activeTab = nil
+local panelScroll = Instance.new("ScrollingFrame")
+panelScroll.Size = UDim2.new(1, 0, 1, -30)
+panelScroll.Position = UDim2.fromOffset(0, 30)
+panelScroll.BackgroundTransparency = 1
+panelScroll.BorderSizePixel = 0
+panelScroll.ScrollBarThickness = 3
+panelScroll.ScrollBarImageColor3 = ACCENT
+panelScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+panelScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+panelScroll.ZIndex = 4
+panelScroll.Parent = panel
 
-local function addTab(name)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 26)
-    btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    btn.BackgroundTransparency = 1
-    btn.Text = "  " .. name
-    btn.TextColor3 = TEXT_SEC
-    btn.Font = Enum.Font.GothamMedium
-    btn.TextSize = 11
-    btn.TextXAlignment = Enum.TextXAlignment.Left
-    btn.AutoButtonColor = false
-    btn.ZIndex = 4
-    btn.Parent = sidebar
+local panelLayout = Instance.new("UIListLayout")
+panelLayout.Padding = UDim.new(0, 6)
+panelLayout.SortOrder = Enum.SortOrder.LayoutOrder
+panelLayout.Parent = panelScroll
 
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 6)
-    c.Parent = btn
+-- ===================== PILL BUILDER =====================
+local pills = {}
+local activePill = nil
 
-    local page = Instance.new("ScrollingFrame")
-    page.Size = UDim2.fromScale(1, 1)
-    page.BackgroundTransparency = 1
-    page.BorderSizePixel = 0
-    page.ScrollBarThickness = 3
-    page.ScrollBarImageColor3 = ACCENT
-    page.Visible = false
-    page.CanvasSize = UDim2.new(0, 0, 0, 0)
-    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    page.ZIndex = 4
-    page.Parent = content
+local function createPill(name, order)
+    local pill = Instance.new("TextButton")
+    pill.Name = "Pill_" .. name
+    pill.Size = UDim2.new(1, 0, 0, 40)
+    pill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    pill.BackgroundTransparency = 1
+    pill.Text = "  " .. name
+    pill.TextColor3 = TEXT
+    pill.Font = Enum.Font.GothamBold
+    pill.TextSize = 13
+    pill.TextXAlignment = Enum.TextXAlignment.Left
+    pill.AutoButtonColor = false
+    pill.ZIndex = 5
+    pill.LayoutOrder = order
+    pill.Parent = sidebar
 
-    local pageLayout = Instance.new("UIListLayout")
-    pageLayout.Padding = UDim.new(0, 5)
-    pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    pageLayout.Parent = page
+    glassify(pill, 20, Color3.fromRGB(255, 255, 255), 0.88, 0.75)
 
-    local pagePad = Instance.new("UIPadding")
-    pagePad.PaddingTop = UDim.new(0, 5)
-    pagePad.PaddingLeft = UDim.new(0, 5)
-    pagePad.PaddingRight = UDim.new(0, 5)
-    pagePad.PaddingBottom = UDim.new(0, 5)
-    pagePad.Parent = page
+    local tint = Instance.new("Frame")
+    tint.Name = "Tint"
+    tint.Size = UDim2.fromScale(1, 1)
+    tint.BackgroundColor3 = ACCENT
+    tint.BackgroundTransparency = 0.85
+    tint.BorderSizePixel = 0
+    tint.ZIndex = pill.ZIndex + 1
+    tint.Parent = pill
+    local tc = Instance.new("UICorner")
+    tc.CornerRadius = UDim.new(1, 0)
+    tc.Parent = tint
 
-    local function activate()
-        if activeTab then
-            activeTab.btn.BackgroundTransparency = 1
-            activeTab.btn.TextColor3 = TEXT_SEC
-            activeTab.page.Visible = false
-        end
-        btn.BackgroundTransparency = 0.7
-        btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        btn.TextColor3 = TEXT
-        page.Visible = true
-        activeTab = { btn = btn, page = page }
-    end
+    local glow = Instance.new("Frame")
+    glow.Name = "Glow"
+    glow.Size = UDim2.fromScale(1.06, 1.15)
+    glow.Position = UDim2.fromScale(-0.03, -0.075)
+    glow.BackgroundColor3 = ACCENT
+    glow.BackgroundTransparency = 0.7
+    glow.BorderSizePixel = 0
+    glow.Visible = false
+    glow.ZIndex = pill.ZIndex - 1
+    glow.Parent = pill
+    local gc = Instance.new("UICorner")
+    gc.CornerRadius = UDim.new(1, 0)
+    gc.Parent = glow
 
-    btn.MouseButton1Click:Connect(activate)
-    tabs[name] = { btn = btn, page = page, activate = activate }
-    if not activeTab then activate() end
-    return page
+    pills[name] = { btn = pill, tint = tint, glow = glow }
+    return pill
 end
 
--- ===================== SECTION =====================
-local function addSection(page, title)
-    local sec = Instance.new("Frame")
-    sec.Size = UDim2.new(1, 0, 0, 0)
-    sec.AutomaticSize = Enum.AutomaticSize.Y
-    sec.ZIndex = 5
-    sec.Parent = page
-    glassify(sec, 9, Color3.fromRGB(72, 72, 72), 0.3, 0.88)
+local function setActivePill(name)
+    if activePill == name then
+        activePill = nil
+        panelHeader.Visible = false
+        panelScroll.Visible = false
+        for n, p in pairs(pills) do
+            p.glow.Visible = false
+            Tween:Create(p.tint, TweenInfo.new(0.15), {BackgroundTransparency = 0.85}):Play()
+        end
+        return
+    end
+
+    for n, p in pairs(pills) do
+        p.glow.Visible = false
+        Tween:Create(p.tint, TweenInfo.new(0.15), {BackgroundTransparency = 0.85}):Play()
+    end
+
+    activePill = name
+    local p = pills[name]
+    p.glow.Visible = true
+    Tween:Create(p.tint, TweenInfo.new(0.15), {BackgroundTransparency = 0.65}):Play()
+
+    panelHeader.Text = name
+    panelHeader.Visible = true
+    panelScroll.Visible = true
+
+    for _, child in ipairs(panelScroll:GetChildren()) do
+        if child:IsA("Frame") and child.Name:find("^PanelContent_") then
+            child.Visible = false
+        end
+    end
+    local content = panelScroll:FindFirstChild("PanelContent_" .. name)
+    if content then content.Visible = true end
+end
+
+-- ===================== PANEL CONTENT =====================
+local function createPanelContent(name)
+    local c = Instance.new("Frame")
+    c.Name = "PanelContent_" .. name
+    c.Size = UDim2.new(1, 0, 0, 0)
+    c.AutomaticSize = Enum.AutomaticSize.Y
+    c.BackgroundColor3 = Color3.fromRGB(72, 72, 72)
+    c.BackgroundTransparency = 0.3
+    c.BorderSizePixel = 0
+    c.Visible = false
+    c.ZIndex = 5
+    c.Parent = panelScroll
+    glassify(c, 10, Color3.fromRGB(72, 72, 72), 0.3, 0.88)
 
     local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0, 7)
-    pad.PaddingBottom = UDim.new(0, 7)
-    pad.PaddingLeft = UDim.new(0, 9)
-    pad.PaddingRight = UDim.new(0, 9)
-    pad.Parent = sec
+    pad.PaddingTop = UDim.new(0, 10)
+    pad.PaddingBottom = UDim.new(0, 10)
+    pad.PaddingLeft = UDim.new(0, 12)
+    pad.PaddingRight = UDim.new(0, 12)
+    pad.Parent = c
 
     local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 5)
+    layout.Padding = UDim.new(0, 6)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = sec
+    layout.Parent = c
 
-    if title then
-        local t = Instance.new("TextLabel")
-        t.Size = UDim2.new(1, 0, 0, 14)
-        t.BackgroundTransparency = 1
-        t.Text = title
-        t.TextColor3 = TEXT_SEC
-        t.Font = Enum.Font.GothamBold
-        t.TextSize = 9
-        t.TextXAlignment = Enum.TextXAlignment.Left
-        t.LayoutOrder = -1
-        t.ZIndex = 6
-        t.Parent = sec
-    end
-
-    return sec
-end
-
--- ===================== LOGO WIDGET BESAR =====================
-local function addLogoWidget(sec, logoId, height)
-    height = height or 100
-    local w = Instance.new("Frame")
-    w.Name = "LogoWidget"
-    w.Size = UDim2.new(1, 0, 0, height)
-    w.ZIndex = 6
-    w.Parent = sec
-    glassify(w, 8, Color3.fromRGB(90, 90, 90), 0.55, 0.9)
-
-    local img = Instance.new("ImageLabel")
-    img.Size = UDim2.fromOffset(height - 20, height - 20)
-    img.Position = UDim2.new(0.5, -(height - 20)/2, 0.5, -(height - 20)/2)
-    img.BackgroundTransparency = 1
-    img.Image = logoId
-    img.ScaleType = Enum.ScaleType.Fit
-    img.ZIndex = 8
-    img.Parent = w
-
-    return w, img
+    return c
 end
 
 -- ===================== WIDGET BUILDERS =====================
-local function addToggle(sec, title, desc, default, cb)
+local function addParagraph(parent, title, desc)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, 0, 0, 30)
+    row.BackgroundTransparency = 1
+    row.ZIndex = 6
+    row.Parent = parent
+
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, 0, 0, 14)
+    t.BackgroundTransparency = 1
+    t.Text = title
+    t.TextColor3 = TEXT
+    t.Font = Enum.Font.GothamMedium
+    t.TextSize = 10
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.ZIndex = 7
+    t.Parent = row
+
+    local d = Instance.new("TextLabel")
+    d.Size = UDim2.new(1, 0, 0, 14)
+    d.Position = UDim2.fromOffset(0, 14)
+    d.BackgroundTransparency = 1
+    d.Text = desc or ""
+    d.TextColor3 = TEXT_SEC
+    d.Font = Enum.Font.Gotham
+    d.TextSize = 9
+    d.TextXAlignment = Enum.TextXAlignment.Left
+    d.ZIndex = 7
+    d.Parent = row
+
+    return {
+        SetTitle = function(_, v) t.Text = v end,
+        SetDesc = function(_, v) d.Text = v end,
+    }
+end
+
+local function addToggle(parent, title, desc, default, cb)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, 0, 0, 32)
     row.BackgroundTransparency = 1
     row.ZIndex = 6
-    row.Parent = sec
+    row.Parent = parent
 
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, -46, 0, 16)
@@ -700,7 +569,6 @@ local function addToggle(sec, title, desc, default, cb)
     kc.Parent = knob
 
     local state = default or false
-
     local function apply(v)
         state = v
         if v then
@@ -710,7 +578,7 @@ local function addToggle(sec, title, desc, default, cb)
             track.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
             track.BackgroundTransparency = 0.35
         end
-        TweenService:Create(knob, TweenInfo.new(0.15), {
+        Tween:Create(knob, TweenInfo.new(0.15), {
             Position = v and UDim2.fromOffset(18, 2) or UDim2.fromOffset(2, 2),
         }):Play()
         if cb then cb(v) end
@@ -727,7 +595,7 @@ local function addToggle(sec, title, desc, default, cb)
     return { Value = state, Set = apply }
 end
 
-local function addButton(sec, title, cb)
+local function addButton(parent, title, cb)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, 0, 0, 26)
     b.Text = title
@@ -736,7 +604,7 @@ local function addButton(sec, title, cb)
     b.TextSize = 11
     b.AutoButtonColor = false
     b.ZIndex = 7
-    b.Parent = sec
+    b.Parent = parent
     glassify(b, 7, Color3.fromRGB(255, 255, 255), 0.88, 0.75)
 
     local tint = Instance.new("Frame")
@@ -751,10 +619,10 @@ local function addButton(sec, title, cb)
     tc.Parent = tint
 
     b.MouseEnter:Connect(function()
-        TweenService:Create(tint, TweenInfo.new(0.15), {BackgroundTransparency = 0.6}):Play()
+        Tween:Create(tint, TweenInfo.new(0.15), {BackgroundTransparency = 0.6}):Play()
     end)
     b.MouseLeave:Connect(function()
-        TweenService:Create(tint, TweenInfo.new(0.15), {BackgroundTransparency = 0.82}):Play()
+        Tween:Create(tint, TweenInfo.new(0.15), {BackgroundTransparency = 0.82}):Play()
     end)
 
     b.MouseButton1Click:Connect(function()
@@ -763,12 +631,12 @@ local function addButton(sec, title, cb)
     return b
 end
 
-local function addInput(sec, title, placeholder, default, cb)
+local function addInput(parent, title, placeholder, default, cb)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, 0, 0, 38)
     row.BackgroundTransparency = 1
     row.ZIndex = 6
-    row.Parent = sec
+    row.Parent = parent
 
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, 0, 0, 14)
@@ -818,13 +686,13 @@ local function addInput(sec, title, placeholder, default, cb)
     return { Value = default or "", Set = function(v) box.Text = v end }
 end
 
-local function addDropdown(sec, title, values, cb)
+local function addDropdown(parent, title, values, cb)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, 0, 0, 38)
     row.BackgroundTransparency = 1
     row.ClipsDescendants = false
     row.ZIndex = 6
-    row.Parent = sec
+    row.Parent = parent
 
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, 0, 0, 14)
@@ -884,7 +752,6 @@ local function addDropdown(sec, title, values, cb)
     lp.Parent = list
 
     local chosen = nil
-
     for _, v in ipairs(values) do
         local item = Instance.new("TextButton")
         item.Size = UDim2.new(1, 0, 0, 22)
@@ -914,40 +781,25 @@ local function addDropdown(sec, title, values, cb)
     return { Value = chosen, Set = function(v) chosen = v; sel.Text = v; sel.TextColor3 = TEXT end }
 end
 
-local function addParagraph(sec, title, desc)
-    local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 30)
-    row.BackgroundTransparency = 1
-    row.ZIndex = 6
-    row.Parent = sec
+local function addLogoWidget(parent, height)
+    height = height or 100
+    local w = Instance.new("Frame")
+    w.Name = "LogoWidget"
+    w.Size = UDim2.new(1, 0, 0, height)
+    w.ZIndex = 6
+    w.Parent = parent
+    glassify(w, 8, Color3.fromRGB(90, 90, 90), 0.55, 0.9)
 
-    local t = Instance.new("TextLabel")
-    t.Size = UDim2.new(1, 0, 0, 14)
-    t.BackgroundTransparency = 1
-    t.Text = title
-    t.TextColor3 = TEXT
-    t.Font = Enum.Font.GothamMedium
-    t.TextSize = 10
-    t.TextXAlignment = Enum.TextXAlignment.Left
-    t.ZIndex = 7
-    t.Parent = row
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.fromOffset(height - 20, height - 20)
+    img.Position = UDim2.new(0.5, -(height - 20)/2, 0.5, -(height - 20)/2)
+    img.BackgroundTransparency = 1
+    img.Image = LOGO_IMAGE_ID
+    img.ScaleType = Enum.ScaleType.Fit
+    img.ZIndex = 8
+    img.Parent = w
 
-    local d = Instance.new("TextLabel")
-    d.Size = UDim2.new(1, 0, 0, 14)
-    d.Position = UDim2.fromOffset(0, 14)
-    d.BackgroundTransparency = 1
-    d.Text = desc or ""
-    d.TextColor3 = TEXT_SEC
-    d.Font = Enum.Font.Gotham
-    d.TextSize = 9
-    d.TextXAlignment = Enum.TextXAlignment.Left
-    d.ZIndex = 7
-    d.Parent = row
-
-    return {
-        SetTitle = function(_, v) t.Text = v end,
-        SetDesc = function(_, v) d.Text = v end,
-    }
+    return w, img
 end
 
 -- ===================== NOTIFY =====================
@@ -990,7 +842,7 @@ local function notify(title, content, duration)
 
     task.delay(duration, function()
         pcall(function()
-            TweenService:Create(n, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
+            Tween:Create(n, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
             wait(0.3)
             n:Destroy()
             notifyCounter = notifyCounter - 1
@@ -998,367 +850,39 @@ local function notify(title, content, duration)
     end)
 end
 
--- ===================== TABS =====================
-local StatsPage      = addTab("Stats")
-local MainPage       = addTab("AutoFarm")
-local VehiclePage    = addTab("Dealership")
-local EnvPage        = addTab("Misc")
-local WebhookPage    = addTab("Webhook")
+-- ===================== BUILD PILLS =====================
+createPill("Stats",     1)
+createPill("AutoFarm",  2)
+createPill("Webhook",   3)
 
--- ===================== STATS =====================
-local statsSec = addSection(StatsPage, "Stats")
-local ClientCash = addParagraph(statsSec, "Your Cash",
-    (function() local ok, v = pcall(function() return LP:FindFirstChild("PlayerGui").Main.Container.Hub.CashFrame.Frame.TextLabel.Text end); return ok and v or "0" end)())
-local ClientEarnings = addParagraph(statsSec, "Earnings Cash",
-    (function() local ok, v = pcall(function() return LP:FindFirstChild("PlayerGui").PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value.Text end); return ok and v or "0" end)())
-local ClientTime = addParagraph(statsSec, "Farming Time", "You're not start Auto Farming")
-
--- ===================== AUTOFARM =====================
-local farmSec = addSection(MainPage, "AutoFarm")
-addLogoWidget(farmSec, LOGO_IMAGE_ID, 100)
-
-local truck_cooldown_teleport = 50
-local cd = 0
-
-addInput(farmSec, "Cooldown Teleport", "Recommended 50", "50", function(v)
-    truck_cooldown_teleport = tonumber(v) or 50
-end)
-
-local CountdownTP = addParagraph(farmSec, "Countdown Teleport", "Teleport in " .. tostring(cd))
-
-getgenv().SelectedJob = nil
-addDropdown(farmSec, "Select Job", {"Office Worker", "Janji Jiwa", "Truck Driver"}, function(v)
-    getgenv().SelectedJob = v
-end)
-
-local farmToggle
-farmToggle = addToggle(farmSec, "Auto Farm", "Start farming loop", false, function(v)
-    if v then
-        if getgenv().SelectedJob and getgenv().SelectedJob ~= "" then
-            StopFarm = false
-            if not farm_session.started_at or farm_session.started_at == 0 then
-                farm_session.started_at = tick()
-                farm_session.start_cash = readCash()
-                farm_session.start_earn = readEarnings()
-            end
-            farm_session.active = true
-            DoFarm(getgenv().SelectedJob)
-        else
-            notify(APP_NAME, "Please Select a Job First", 4)
-            if farmToggle then farmToggle.Set(false) end
-        end
-    else
-        farm_session.active = false
-        farm_session.last_cash = readCash()
-        farm_session.last_earn = readEarnings()
-        if string.find(tostring(getgenv().SelectedJob), "Driver") then cd = 0 end
-        StopFarm = true
-    end
-end)
-
--- ===================== MISC =====================
-local envSec = addSection(EnvPage, "Environment")
-local brightloop
-local function DayWeather() game:GetService("Lighting").ClockTime = 12 end
-local function NightWeather() game:GetService("Lighting").ClockTime = 0 end
-local function StartWeatherLoop(fn)
-    if brightloop then brightloop:Disconnect() end
-    brightloop = RunS.RenderStepped:Connect(fn)
-end
-
-addDropdown(envSec, "Select Weather", {"Day", "Night"}, function(v)
-    if v == "Day" then StartWeatherLoop(DayWeather)
-    elseif v == "Night" then StartWeatherLoop(NightWeather) end
-end)
-
-addToggle(envSec, "Shadow Options", "Toggle global shadows", false, function(v)
-    game:GetService("Lighting").GlobalShadows = v
-end)
-
-function destroyListedObjects()
-    local list = {"AmbientLightRevamp","ChristmasEvent","Map.TrafficLight","Map.Tree","Map.17","Map.Chirstmas","Map.Ramadhan","Map.RoadLight"}
-    for _, name in ipairs(list) do
-        local obj
-        if name:find("%.") then
-            local parts = {}; for p in name:gmatch("[^%.]+") do table.insert(parts, p) end
-            obj = workspace
-            for _, p in ipairs(parts) do obj = obj:FindFirstChild(p); if not obj then break end end
-        else obj = workspace:FindFirstChild(name) end
-        if obj then obj:Destroy() end
-    end
-end
-
-addButton(envSec, "Boost FPS", destroyListedObjects)
-
-local boxSec = addSection(EnvPage, "Box")
-local BoxRemote = game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Box
-addButton(boxSec, "Daily Box", function() AntiBan:fireServer(BoxRemote, "Box", "Claim") end)
-addButton(boxSec, "Gamepass Box", function() AntiBan:fireServer(BoxRemote, "Box", "Buy", "Gamepass Box") end)
-addButton(boxSec, "Limited Box", function() AntiBan:fireServer(BoxRemote, "Box", "Buy", "Limited Box") end)
-
--- ===================== DEALERSHIP =====================
-local dealParent = workspace.Etc:FindFirstChild("Dealership")
-local dealNames, dealPrompts = {}, {}
-if dealParent then
-    for _, child in ipairs(dealParent:GetChildren()) do
-        table.insert(dealNames, child.Name)
-        dealPrompts[child.Name] = child.Prompt
-    end
-end
-local dealSec = addSection(VehiclePage, "Dealership")
-addDropdown(dealSec, "Dealership", dealNames, function(v)
-    local p = dealPrompts[v]
-    if p then AntiBan:firePrompt(p, 1) end
-end)
-
--- ===================== WEBHOOK =====================
-local webhook_url = ""
-local webhook_auto = false
-local webhook_interval = 60
-local webhook_thread = nil
-
-local whSec = addSection(WebhookPage, "Reporter")
-addInput(whSec, "Webhook URL", "https://discord.com/api/webhooks/...", "", function(v) webhook_url = v end)
-addInput(whSec, "Interval (sec)", "60", "60", function(v) webhook_interval = tonumber(v) or 60 end)
-
-local function SendWebhook()
-    if webhook_url == "" then notify(APP_NAME, "Set a webhook URL first", 4); return end
-    local cur_cash = readCash()
-    local cur_earn = readEarnings()
-    local gained_cash, gained_earn, duration_s, farm_state = 0, 0, 0, "idle"
-    if farm_session.started_at and farm_session.started_at > 0 then
-        gained_cash = math.max(0, cur_cash - farm_session.start_cash)
-        gained_earn = math.max(0, cur_earn - farm_session.start_earn)
-        duration_s = tick() - farm_session.started_at
-        farm_state = farm_session.active and "farming" or "paused"
-    else gained_earn = cur_earn end
-
-    local payload = { embeds = {{ title = APP_NAME .. " — Session Report", color = 3447003, fields = {
-        { name = "Player", value = LP.Name, inline = true },
-        { name = "Job", value = tostring(getgenv().SelectedJob or "none"), inline = true },
-        { name = "Farm State", value = farm_state, inline = true },
-        { name = "Cash (current)", value = "RP. " .. formatNumber(cur_cash), inline = true },
-        { name = "Earnings (current)", value = "RP. " .. formatNumber(cur_earn), inline = true },
-        { name = "Gained this session", value = "RP. " .. formatNumber(gained_cash), inline = true },
-        { name = "Earnings gained", value = "RP. " .. formatNumber(gained_earn), inline = true },
-        { name = "Farm duration", value = formatDuration(duration_s), inline = true },
-        { name = "Server", value = tostring(game.JobId), inline = false },
-        { name = "Timestamp", value = os.date("%Y-%m-%d %H:%M:%S"), inline = false },
-    }, footer = { text = APP_NAME .. " · session " .. tostring(farm_session.started_at) } }}}
-
-    local ok, err = httpPost(webhook_url, HttpService:JSONEncode(payload))
-    if not ok then warn("Webhook failed: " .. tostring(err)); notify(APP_NAME, "Webhook failed", 5) end
-end
-
-addButton(whSec, "Send Now", SendWebhook)
-addToggle(whSec, "Auto Send", "Send webhook every interval", false, function(v)
-    webhook_auto = v
-    if v then
-        if webhook_thread then task.cancel(webhook_thread) end
-        webhook_thread = task.spawn(function()
-            while webhook_auto do SendWebhook(); wait(webhook_interval) end
-        end)
-    else
-        if webhook_thread then task.cancel(webhook_thread); webhook_thread = nil end
-    end
-end)
-
--- ===================== FARM LOGIC =====================
-function DoFarm(job)
-    if job == "Truck Driver" then
-        VIM:SendKeyEvent(false, "U", false, game); wait(0.8)
-        AntiBan:fireServer(game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Job, "Job", "Truck")
-        game.Workspace.Gravity = 10; wait(2); game.Workspace.Gravity = 0
-        local tween = TweenService:Create(LP.Character.HumanoidRootPart, TweenInfo.new(0.5), {CFrame = CFrame.new(-21799.8, 1042.65, -26797.7)})
-        tween:Play(); tween.Completed:Wait()
-        CheckStartJob(); wait(5)
-        local starter = workspace.Etc.Job.Truck.Starter.Prompt
-        AntiBan:firePrompt(starter, 2); game.Workspace.Gravity = 10; AntiBan:firePrompt(starter, 2)
-        wait(2); local _ = GetWaypointName(); wait(1)
-        game.Workspace.Gravity = 100; wait(1)
-        SpawnTruck(); wait(4); GetInsideOfCar(); wait(3); RemoveTrailerFromTruck(); wait(0.5)
-        TruckFarm(StopFarm); GetTimer()
-    elseif job == "Office Worker" then
-        AntiBan:fireServer(game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Job, "Job", "Office")
-        game.Workspace.Gravity = 10; wait(2); game.Workspace.Gravity = 0
-        TakeEarlyPoint(workspace.Etc.Job.Office.Starter.Prompt)
-        AntiBan:firePrompt(workspace.Etc.Job.Office.Starter.Prompt, 2)
-        game.Workspace.Gravity = 10; AntiBan:firePrompt(workspace.Etc.Job.Office.Starter.Prompt, 2)
-        wait(2); local _ = GetWaypointName(); game.Workspace.Gravity = 100; wait(1)
-        repeat wait() DoQuestOffice() until StopFarm == true
-    elseif job == "Janji Jiwa" then
-        AntiBan:fireServer(game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.Job, "Job", "JanjiJiwa")
-        game.Workspace.Gravity = 10; wait(2); game.Workspace.Gravity = 0
-        TakeEarlyPoint(workspace.Etc.Job.JanjiJiwa.Starter.Prompt)
-        AntiBan:firePrompt(workspace.Etc.Job.JanjiJiwa.Starter.Prompt, 2)
-        game.Workspace.Gravity = 10; AntiBan:firePrompt(workspace.Etc.Job.JanjiJiwa.Starter.Prompt, 2)
-        wait(2); local _ = GetWaypointName(); game.Workspace.Gravity = 100
-        DoJanjijiwaFarm()
-    end
-end
-
-function GetTimer()
-    local t0 = tick()
-    while wait() do
-        local e = tick() - t0
-        local txt
-        if e < 60 then txt = string.format("%.1f seconds", e)
-        elseif e < 3600 then txt = string.format("%.1f minutes", e/60)
-        else txt = string.format("%.1f hours", e/3600) end
-        ClientTime:SetDesc("You've been farming for: " .. txt)
-    end
-end
-
-function TakeEarlyPoint(p)
-    local pos = workspace.Etc.Waypoint.Waypoint.Position
-    LP.Character.HumanoidRootPart.CFrame = AntiBan:jitterCFrame(CFrame.new(pos), 2)
-    wait(1.5); AntiBan:firePrompt(p, 2)
-end
-
-function SpawnTruck()
-    local pos = workspace.Etc.Job.Truck.Spawner.Part.Position
-    local tw = TweenService:Create(LP.Character.HumanoidRootPart, TweenInfo.new(2), {CFrame = CFrame.new(pos)})
-    tw:Play(); tw.Completed:Wait()
-    local p = workspace.Etc.Job.Truck.Spawner.Part.Prompt
-    AntiBan:firePrompt(p, 1); wait(1); AntiBan:firePrompt(p, 1)
-end
-
-function GetInsideOfCar()
-    local seat = workspace.Vehicles[LP.Name .. "sCar"]:WaitForChild("DriveSeat", 9e9)
-    LP.Character.HumanoidRootPart.CFrame = AntiBan:jitterCFrame(CFrame.new(seat.Position), 1)
-    wait(1.5)
-    local p = seat.PromptDriveSeat
-    AntiBan:firePrompt(p, 1); wait(0.5)
-    if not LP.Character.Humanoid.SeatPart or LP.Character.Humanoid.SeatPart.Name ~= "DriveSeat" then
-        AntiBan:firePrompt(p, 1); wait(0.5)
-    end
-end
-
-function RemoveTrailerFromTruck()
-    local car = workspace.Vehicles[LP.Name .. "sCar"]
-    for _, d in ipairs(car:GetDescendants()) do if d.Name == "Trailer1" then d:Destroy() end end
-end
-
-function safelyTeleportCar(car, cf)
-    if not car or not cf then return end
-    local ping = tonumber(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValueString():match("%d+")) or 50
-    local wt = 0
-    if ping > 100 then wt = 10 elseif ping > 80 then wt = 8 elseif ping < 30 then wt = 5 end
-    CountdownTP:SetDesc(wt > 0 and ("Adding delay of " .. wt .. " seconds.") or "")
-    local ok, err = pcall(function()
-        wait(wt)
-        AntiBan:safeTeleport(car.PrimaryPart, AntiBan:jitterCFrame(cf, 3), 4)
-        game.Workspace.Gravity = -5
-        CountdownTP:SetTitle("Teleported"); CountdownTP:SetDesc("Teleported successfully!")
-        wait(1); game.Workspace.Gravity = 500
-    end)
-    if not ok then warn("Teleport err: " .. tostring(err)) end
-end
-
-function TruckFarm(_)
-    task.spawn(function()
-        while wait() do
-            if StopFarm then return end
-            local h = LP.Character and LP.Character:FindFirstChild("Humanoid")
-            if not h or not h.SeatPart or h.SeatPart.Name ~= "DriveSeat" then return end
-            StartCountdown()
-            local wp = workspace.Etc.Waypoint.Waypoint:FindFirstChild("BillboardGui")
-            local name = wp and wp.TextLabel.Text
-            local car = workspace.Vehicles:FindFirstChild(LP.Name .. "sCar")
-            if name == "PT.CDID Cargo Cirebon" then
-                safelyTeleportCar(car, CFrame.new(-21803.8867, 1046.98877, -27817.0586, 0,0,-1,0,1,0,1,0,0))
-            elseif name == "Rojod Semarang" then
-                safelyTeleportCar(car, CFrame.new(-50889.6602, 1017.86719, -86514.7969))
-            else
-                safelyTeleportCar(car, CFrame.new(workspace.Etc.Waypoint.Waypoint.Position))
-            end
-            wait(2.2)
-        end
+for name, p in pairs(pills) do
+    p.btn.MouseButton1Click:Connect(function()
+        setActivePill(name)
     end)
 end
 
-function DoJanjijiwaFarm()
-    task.spawn(function()
-        while wait() and not StopFarm do
-            pcall(function()
-                repeat
-                    AntiBan:firePrompt(workspace.Etc.Job.JanjiJiwa.Starter.Prompt, 1)
-                    if LP.Backpack:FindFirstChild("Coffee") then
-                        AntiBan:fireServer(game:GetService("ReplicatedStorage").NetworkContainer.RemoteEvents.JanjiJiwa, "JanjiJiwa", "Delivery")
-                    end
-                    AntiBan:jitter(1.0, 1.5)
-                until StopFarm == true
-            end)
-        end
-    end)
-end
+-- ===================== BUILD CONTENT (NO FEATURES) =====================
+-- Stats
+local statsContent = createPanelContent("Stats")
+addParagraph(statsContent, "Your Cash", "0")
+addParagraph(statsContent, "Earnings Cash", "0")
+addParagraph(statsContent, "Farming Time", "You're not start Auto Farming")
 
-function DoQuestOffice()
-    for _ = 0, 4 do
-        if StopFarm then break end
-        local q = LP.PlayerGui.Job.Components.Container.Office.Frame.Question.Text
-        local s = LP.PlayerGui.Job.Components.Container.Office.Frame.SubmitButton
-        local sp = string.split(q, " ")
-        local n1, op, n2 = tonumber(sp[1]), sp[2], tonumber(sp[3])
-        local sol
-        if op == "+" then sol = tostring(n1 + n2) elseif op == "-" then sol = tostring(n1 - n2) end
-        if sol then
-            LP.PlayerGui.Job.Components.Container.Office.Frame.TextBox.Text = string.match(sol, "%d+")
-            repeat wait(0.5) until LP.PlayerGui.Job.Components.Container.Office.Frame.TextBox.Text == string.match(sol, "%d+")
-            VIM:SendMouseButtonEvent(s.AbsolutePosition.X + s.AbsoluteSize.X/2, s.AbsolutePosition.Y + 50, 0, true, s, 1)
-            VIM:SendMouseButtonEvent(s.AbsolutePosition.X + s.AbsoluteSize.X/2, s.AbsolutePosition.Y + 50, 0, false, s, 1)
-        end
-        AntiBan:jitter(0.4, 0.8)
-    end
-end
+-- AutoFarm
+local afContent = createPanelContent("AutoFarm")
+addLogoWidget(afContent, 100)
+addInput(afContent, "Cooldown Teleport", "Recommended 50", "50", function(v) print("[Demo] Cooldown:", v) end)
+addDropdown(afContent, "Select Job", {"Office Worker", "Janji Jiwa", "Truck Driver"}, function(v) print("[Demo] Job:", v) end)
+addToggle(afContent, "Auto Farm", "Start farming loop", false, function(v) print("[Demo] Auto Farm:", v) end)
 
-function StartCountdown()
-    for i = truck_cooldown_teleport, 1, -1 do
-        if StopFarm then break end
-        cd = i
-        CountdownTP:SetTitle("Countdown Teleport")
-        CountdownTP:SetDesc("Teleport in " .. tostring(cd))
-        wait(1)
-    end
-end
-
-function CheckStartJob()
-    local started = false
-    while not started do
-        wait()
-        local wp = assert(workspace.Etc.Waypoint.Waypoint)
-        local lbl = assert(wp.BillboardGui and wp.BillboardGui.TextLabel)
-        if lbl.Text == "PT.Shad Cirebon" then
-            LP.Character.HumanoidRootPart.CFrame = AntiBan:jitterCFrame(CFrame.new(-21799.8, 1042.65, -26797.7), 2)
-            AntiBan:firePrompt(workspace.Etc.Job.Truck.Starter.Prompt, 2)
-            game.Workspace.Gravity = 10
-        else started = true end
-    end
-end
-
-function GetWaypointName()
-    local wp = assert(workspace.Etc.Waypoint.Waypoint)
-    local lbl = assert(wp:FindFirstChild("BillboardGui") and wp.BillboardGui:FindFirstChild("TextLabel"))
-    return lbl.Text
-end
-
-function RefreshCash()
-    ClientCash:SetDesc((function() local ok, v = pcall(function() return LP:FindFirstChild("PlayerGui").Main.Container.Hub.CashFrame.Frame.TextLabel.Text end); return ok and v or "0" end)())
-    ClientEarnings:SetDesc((function() local ok, v = pcall(function() return LP:FindFirstChild("PlayerGui").PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value.Text end); return ok and v or "0" end)())
-end
-
-pcall(function()
-    LP:FindFirstChild("PlayerGui").Main.Container.Hub.CashFrame.Frame.TextLabel:GetPropertyChangedSignal("Text"):Connect(RefreshCash)
-    LP:FindFirstChild("PlayerGui").PhoneUI.HolderHP.Homescreen.ProfileScreen.MainFrame.EarningFrame.Value:GetPropertyChangedSignal("Text"):Connect(RefreshCash)
-end)
-
--- ===================== ANTI-AFK =====================
-local AFKVal = LP.Idled:Connect(function()
-    VIM:SendKeyEvent(true, "W", false, game)
-    wait()
-    VIM:SendKeyEvent(false, "W", false, game)
-end)
+-- Webhook
+local whContent = createPanelContent("Webhook")
+addInput(whContent, "Webhook URL", "https://discord.com/api/webhooks/...", "", function(v) print("[Demo] URL:", v) end)
+addInput(whContent, "Interval (sec)", "60", "60", function(v) print("[Demo] Interval:", v) end)
+addButton(whContent, "Send Now", function() notify(APP_NAME, "Send Now clicked", 3) end)
+addToggle(whContent, "Auto Send", "Send webhook every interval", false, function(v) print("[Demo] Auto:", v) end)
 
 -- ===================== START =====================
 setBlur(true)
-notify(APP_NAME, "Liquid glass · red = logo · yellow = minimize", 5)
+setActivePill("AutoFarm")
+notify(APP_NAME, "Pill section test · klik pill untuk expand/collapse", 5)
